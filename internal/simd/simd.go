@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
-// Copyright (c) 2026 WoozyMasta
-// Source: github.com/woozymasta/tga
+// SPDX-FileCopyrightText: 2026 WoozyMasta
+// Source: https://github.com/woozymasta/tga
 
 // Package simd provides SIMD-accelerated pixel layout conversions used by the tga codec.
 // On amd64 it dispatches to SSSE3/AVX2 kernels when the running CPU supports them;
