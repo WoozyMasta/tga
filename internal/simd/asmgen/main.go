@@ -1,3 +1,7 @@
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: 2026 WoozyMasta
+// Source: https://github.com/woozymasta/tga
+
 // Command asmgen generates the SIMD kernels used by package simd.
 //
 // It emits ../kernels_amd64.s and ../kernels_stub_amd64.go. Regenerate with:
@@ -209,7 +213,10 @@ func genSwapRB32AVX2(mask Mem) {
 func genBGRToRGBASSE(shuf, alpha Mem) {
 	TEXT("bgrToRGBASSE", NOSPLIT, "func(dst, src *byte, pixels int)")
 	Pragma("noescape")
-	Doc("bgrToRGBASSE converts pixels BGR pixels to RGBA (alpha 0xff) using SSSE3; pixels must be a multiple of 4 and the source must hold 16 readable bytes per group.")
+	Doc(
+		"bgrToRGBASSE converts pixels BGR pixels to RGBA (alpha 0xff) using SSSE3; " +
+			"pixels must be a multiple of 4 and the source must hold 16 readable bytes per group.",
+	)
 	dst := Load(Param("dst"), GP64())
 	src := Load(Param("src"), GP64())
 	pixels := Load(Param("pixels"), GP64())
@@ -244,7 +251,10 @@ func genBGRToRGBASSE(shuf, alpha Mem) {
 func genRGBAToBGRSSE(shuf Mem) {
 	TEXT("rgbaToBGRSSE", NOSPLIT, "func(dst, src *byte, pixels int)")
 	Pragma("noescape")
-	Doc("rgbaToBGRSSE converts pixels RGBA pixels to BGR using SSSE3; pixels must be a multiple of 4 and the destination must hold 16 writable bytes per group.")
+	Doc(
+		"rgbaToBGRSSE converts pixels RGBA pixels to BGR using SSSE3; " +
+			"pixels must be a multiple of 4 and the destination must hold 16 writable bytes per group.",
+	)
 	dst := Load(Param("dst"), GP64())
 	src := Load(Param("src"), GP64())
 	pixels := Load(Param("pixels"), GP64())

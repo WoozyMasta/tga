@@ -170,7 +170,9 @@ func DecodeWithMetadataOptions(r io.ReadSeeker, opts DecodeOptions) (img image.I
 	if _, err := r.Seek(0, io.SeekStart); err != nil {
 		return nil, Info{}, err
 	}
+
 	var h [headerSize]byte
+
 	if _, err := io.ReadFull(r, h[:]); err != nil {
 		return nil, Info{}, err
 	}
@@ -179,6 +181,7 @@ func DecodeWithMetadataOptions(r io.ReadSeeker, opts DecodeOptions) (img image.I
 	if _, err := io.ReadFull(r, id); err != nil {
 		return nil, Info{}, err
 	}
+
 	if _, err := r.Seek(0, io.SeekStart); err != nil {
 		return nil, Info{}, err
 	}
@@ -188,8 +191,10 @@ func DecodeWithMetadataOptions(r io.ReadSeeker, opts DecodeOptions) (img image.I
 	if err != nil {
 		return nil, Info{}, err
 	}
+
 	info = Info{ImageID: id}
 	end, err := r.Seek(0, io.SeekEnd)
+
 	if err != nil || end < tga2FooterSize {
 		return img, info, err
 	}
@@ -203,9 +208,11 @@ func DecodeWithMetadataOptions(r io.ReadSeeker, opts DecodeOptions) (img image.I
 	if _, err = io.ReadFull(r, footer); err != nil {
 		return nil, Info{}, err
 	}
+
 	if string(footer[8:]) != tga2FooterSignature {
 		return img, info, nil
 	}
+
 	info.HasFooter = true
 
 	// Footer offsets are file-relative.
@@ -215,10 +222,12 @@ func DecodeWithMetadataOptions(r io.ReadSeeker, opts DecodeOptions) (img image.I
 	devOffset := int64(binary.LittleEndian.Uint32(footer[4:8]))
 	dataEnd := end - tga2FooterSize
 	budget := metadataBudget{limit: opts.MaxMetadataBytes}
+
 	if extOffset != 0 {
 		if err = budget.reserve(tga2ExtensionSize); err != nil {
 			return nil, Info{}, err
 		}
+
 		ext, err := readTGA2Extension(r, extOffset, dataEnd)
 		if err != nil {
 			return nil, Info{}, err
@@ -248,6 +257,7 @@ func DecodeWithMetadataOptions(r io.ReadSeeker, opts DecodeOptions) (img image.I
 		if err != nil {
 			return nil, Info{}, err
 		}
+
 		img, err = applyTGA2AlphaSemantics(
 			img,
 			info.Metadata.AttributesType,
@@ -279,29 +289,39 @@ func (b *metadataBudget) reserve(size int64) error {
 	if b.limit > 0 && (b.used > b.limit || amount > b.limit-b.used) {
 		return ErrResourceLimit
 	}
+
 	b.used += amount
 
 	return nil
 }
 
 // readDeveloperDirectory reads the directory and all fields it references.
-func readDeveloperDirectory(r io.ReadSeeker, offset, dataEnd int64, budget *metadataBudget) ([]DeveloperField, []byte, error) {
+func readDeveloperDirectory(
+	r io.ReadSeeker,
+	offset, dataEnd int64,
+	budget *metadataBudget,
+) ([]DeveloperField, []byte, error) {
 	if offset < int64(headerSize) || offset > dataEnd-2 {
 		return nil, nil, ErrFormat
 	}
+
 	if _, err := r.Seek(offset, io.SeekStart); err != nil {
 		return nil, nil, err
 	}
 
 	var countBytes [2]byte
+
 	if _, err := io.ReadFull(r, countBytes[:]); err != nil {
 		return nil, nil, err
 	}
+
 	count := int(binary.LittleEndian.Uint16(countBytes[:]))
 	directorySize := int64(2) + int64(count)*10
+
 	if directorySize > dataEnd-offset {
 		return nil, nil, ErrFormat
 	}
+
 	if err := budget.reserve(directorySize); err != nil {
 		return nil, nil, err
 	}
@@ -312,17 +332,21 @@ func readDeveloperDirectory(r io.ReadSeeker, offset, dataEnd int64, budget *meta
 	}
 
 	var fieldBytes int64
+
 	fields := make([]DeveloperField, 0, count)
+
 	for i := range count {
 		entry := directory[i*10 : (i+1)*10]
 		fieldOffset := int64(binary.LittleEndian.Uint32(entry[2:6]))
 		fieldSize := int64(binary.LittleEndian.Uint32(entry[6:10]))
+
 		if fieldOffset < int64(headerSize) || fieldOffset > dataEnd || fieldSize > dataEnd-fieldOffset {
 			return nil, nil, ErrFormat
 		}
 
 		fieldBytes += fieldSize
 	}
+
 	if err := budget.reserve(fieldBytes * 2); err != nil {
 		return nil, nil, err
 	}
@@ -333,6 +357,7 @@ func readDeveloperDirectory(r io.ReadSeeker, offset, dataEnd int64, budget *meta
 	}
 
 	area := make([]byte, 0, areaSize)
+
 	for i := range count {
 		entry := directory[i*10 : (i+1)*10]
 		fieldOffset := int64(binary.LittleEndian.Uint32(entry[2:6]))
@@ -342,13 +367,17 @@ func readDeveloperDirectory(r io.ReadSeeker, offset, dataEnd int64, budget *meta
 		if err != nil {
 			return nil, nil, err
 		}
+
 		data := make([]byte, size)
+
 		if _, err := r.Seek(fieldOffset, io.SeekStart); err != nil {
 			return nil, nil, err
 		}
+
 		if _, err := io.ReadFull(r, data); err != nil {
 			return nil, nil, err
 		}
+
 		area = append(area, data...)
 
 		fields = append(fields, DeveloperField{
@@ -379,13 +408,18 @@ func hasPhysicalAlpha(header [headerSize]byte) bool {
 }
 
 // applyTGA2AlphaSemantics applies metadata semantics to physical alpha data.
-func applyTGA2AlphaSemantics(img image.Image, attributesType byte, physicalAlpha, descriptorAlpha bool) (image.Image, error) {
+func applyTGA2AlphaSemantics(
+	img image.Image,
+	attributesType byte,
+	physicalAlpha, descriptorAlpha bool,
+) (image.Image, error) {
 	switch attributesType {
 	case 0, 1:
 		// No alpha or ignorable alpha is represented as fully opaque pixels.
 		if physicalAlpha {
 			return makeOpaqueNRGBA(img), nil
 		}
+
 		return img, nil
 
 	case 2, 3:
@@ -393,6 +427,7 @@ func applyTGA2AlphaSemantics(img image.Image, attributesType byte, physicalAlpha
 		if !descriptorAlpha {
 			return nil, ErrFormat
 		}
+
 		return img, nil
 
 	case 4:
@@ -400,6 +435,7 @@ func applyTGA2AlphaSemantics(img image.Image, attributesType byte, physicalAlpha
 		if !descriptorAlpha {
 			return nil, ErrFormat
 		}
+
 		return makePremultipliedRGBA(img), nil
 
 	default:
@@ -417,11 +453,13 @@ func makeOpaqueNRGBA(src image.Image) *image.NRGBA {
 				row[i] = 0xff
 			}
 		}
+
 		return nrgba
 	}
 
 	b := src.Bounds()
 	dst := image.NewNRGBA(b)
+
 	for y := b.Min.Y; y < b.Max.Y; y++ {
 		for x := b.Min.X; x < b.Max.X; x++ {
 			c := color.NRGBAModel.Convert(src.At(x, y)).(color.NRGBA)
@@ -429,6 +467,7 @@ func makeOpaqueNRGBA(src image.Image) *image.NRGBA {
 			dst.SetNRGBA(x, y, c)
 		}
 	}
+
 	return dst
 }
 
@@ -440,11 +479,13 @@ func makePremultipliedRGBA(src image.Image) *image.RGBA {
 
 	b := src.Bounds()
 	dst := image.NewRGBA(b)
+
 	for y := b.Min.Y; y < b.Max.Y; y++ {
 		for x := b.Min.X; x < b.Max.X; x++ {
 			dst.SetRGBA(x, y, color.RGBAModel.Convert(src.At(x, y)).(color.RGBA))
 		}
 	}
+
 	return dst
 }
 
@@ -462,6 +503,7 @@ func readTGA2Extension(r io.ReadSeeker, offset, dataEnd int64) ([]byte, error) {
 	if _, err := io.ReadFull(r, ext); err != nil {
 		return nil, err
 	}
+
 	if int64(binary.LittleEndian.Uint16(ext[:2])) != int64(tga2ExtensionSize) {
 		return nil, ErrFormat
 	}
@@ -475,12 +517,18 @@ func checkedInt64ToInt(value int64) (int, error) {
 		return 0, ErrFormat
 	}
 
-	// #nosec G115 -- value is bounded by maxInt above.
+	// #nosec G115 // value is bounded by maxInt above.
 	return int(value), nil
 }
 
 // parseTGA2Metadata converts extension fields and reads the optional thumbnail.
-func parseTGA2Metadata(r io.ReadSeeker, ext []byte, extOffset, dataEnd int64, format postageStampFormat, budget *metadataBudget) (*TGA2Metadata, error) {
+func parseTGA2Metadata(
+	r io.ReadSeeker,
+	ext []byte,
+	extOffset, dataEnd int64,
+	format postageStampFormat,
+	budget *metadataBudget,
+) (*TGA2Metadata, error) {
 	meta := &TGA2Metadata{
 		Author:                readASCIIZ(ext[tga2OffAuthor : tga2OffAuthor+41]),
 		Comments:              readCommentLines(ext[tga2OffComments : tga2OffComments+324]),
@@ -492,10 +540,10 @@ func parseTGA2Metadata(r io.ReadSeeker, ext []byte, extOffset, dataEnd int64, fo
 	}
 	keyColor := binary.LittleEndian.Uint32(ext[tga2OffKeyColor : tga2OffKeyColor+4])
 	meta.KeyColor = color.NRGBA{
-		R: uint8(keyColor >> 16), // #nosec G115 -- the shift extracts one byte from a uint32 field.
-		G: uint8(keyColor >> 8),  // #nosec G115 -- the shift extracts one byte from a uint32 field.
-		B: uint8(keyColor),       // #nosec G115 -- the conversion extracts the low byte from a uint32 field.
-		A: uint8(keyColor >> 24), // #nosec G115 -- the shift extracts one byte from a uint32 field.
+		R: uint8(keyColor >> 16), // #nosec G115 // the shift extracts one byte from a uint32 field.
+		G: uint8(keyColor >> 8),  // #nosec G115 // the shift extracts one byte from a uint32 field.
+		B: uint8(keyColor),       // #nosec G115 // the conversion extracts the low byte from a uint32 field.
+		A: uint8(keyColor >> 24), // #nosec G115 // the shift extracts one byte from a uint32 field.
 	}
 	meta.PixelAspectRatio = TGA2PixelAspectRatio{
 		Numerator:   binary.LittleEndian.Uint16(ext[tga2OffPixelAspect : tga2OffPixelAspect+2]),
@@ -508,6 +556,7 @@ func parseTGA2Metadata(r io.ReadSeeker, ext []byte, extOffset, dataEnd int64, fo
 	if err != nil {
 		return nil, err
 	}
+
 	meta.Timestamp = timestamp
 
 	// Validate minute and second ranges before converting the duration to nanoseconds.
@@ -531,6 +580,7 @@ func parseTGA2Metadata(r io.ReadSeeker, ext []byte, extOffset, dataEnd int64, fo
 		if err != nil {
 			return nil, err
 		}
+
 		if err := budget.reserve(int64(tga2ColorCorrectionEntries * 8)); err != nil {
 			return nil, err
 		}
@@ -550,10 +600,12 @@ func parseTGA2Metadata(r io.ReadSeeker, ext []byte, extOffset, dataEnd int64, fo
 	scanLineOffset := int64(binary.LittleEndian.Uint32(ext[tga2OffScanLine : tga2OffScanLine+4]))
 	if scanLineOffset != 0 {
 		size := int64(format.imageHeight) * 4
+
 		data, err := readTGA2Block(r, scanLineOffset, size, dataEnd, budget)
 		if err != nil {
 			return nil, err
 		}
+
 		if err := budget.reserve(size); err != nil {
 			return nil, err
 		}
@@ -575,6 +627,7 @@ func parseTGA2Metadata(r io.ReadSeeker, ext []byte, extOffset, dataEnd int64, fo
 		if extOffset > postageOffset {
 			postageEnd = extOffset
 		}
+
 		if postageOffset < int64(headerSize) || postageOffset > postageEnd-2 {
 			return nil, ErrFormat
 		}
@@ -584,6 +637,7 @@ func parseTGA2Metadata(r io.ReadSeeker, ext []byte, extOffset, dataEnd int64, fo
 		}
 
 		var dimensions [2]byte
+
 		if _, err := io.ReadFull(r, dimensions[:]); err != nil {
 			return nil, err
 		}
@@ -592,14 +646,17 @@ func parseTGA2Metadata(r io.ReadSeeker, ext []byte, extOffset, dataEnd int64, fo
 		if err != nil {
 			return nil, err
 		}
+
 		size := int64(dimensions[0])*int64(dimensions[1])*int64(bytesPerPixel) + 2
 		if size > postageEnd-postageOffset {
 			return nil, ErrFormat
 		}
+
 		decodedBytes := int64(dimensions[0]) * int64(dimensions[1])
 		if len(format.palette) == 0 {
 			decodedBytes *= 4
 		}
+
 		if err := budget.reserve(size + decodedBytes); err != nil {
 			return nil, err
 		}
@@ -611,10 +668,12 @@ func parseTGA2Metadata(r io.ReadSeeker, ext []byte, extOffset, dataEnd int64, fo
 
 		width := int(dimensions[0])
 		height := int(dimensions[1])
+
 		thumb, err := decodePostageStamp(pixels, width, height, format)
 		if err != nil {
 			return nil, err
 		}
+
 		meta.Thumbnail = thumb
 	}
 
@@ -626,6 +685,7 @@ func readTGA2Block(r io.ReadSeeker, offset, size, dataEnd int64, budget *metadat
 	if size < 0 || offset < int64(headerSize) || offset > dataEnd-size {
 		return nil, ErrFormat
 	}
+
 	if err := budget.reserve(size); err != nil {
 		return nil, err
 	}
@@ -634,6 +694,7 @@ func readTGA2Block(r io.ReadSeeker, offset, size, dataEnd int64, budget *metadat
 	if err != nil {
 		return nil, err
 	}
+
 	if _, err := r.Seek(offset, io.SeekStart); err != nil {
 		return nil, err
 	}
@@ -659,6 +720,7 @@ func readASCIIZ(src []byte) string {
 func readCommentLines(src []byte) []string {
 	comments := make([]string, 4)
 	last := -1
+
 	for i := range 4 {
 		comments[i] = readASCIIZ(src[i*81 : (i+1)*81])
 		if comments[i] != "" {
@@ -676,9 +738,11 @@ func readCommentLines(src []byte) []string {
 // readTimestamp decodes and validates the extension-area timestamp.
 func readTimestamp(src []byte) (time.Time, error) {
 	var parts [6]int
+
 	for i := range parts {
 		parts[i] = int(binary.LittleEndian.Uint16(src[i*2 : i*2+2]))
 	}
+
 	if parts == [6]int{} {
 		return time.Time{}, nil
 	}
@@ -719,6 +783,7 @@ type countingWriter struct {
 func (cw *countingWriter) Write(p []byte) (int, error) {
 	written, err := cw.w.Write(p)
 	cw.n += int64(written)
+
 	return written, err
 }
 
@@ -741,6 +806,7 @@ func writeTGA2Tail(w *countingWriter, meta *TGA2Metadata, format postageStampFor
 	if err != nil {
 		return err
 	}
+
 	developerFields, err := developerFieldsForEncoding(meta)
 	if err != nil {
 		return err
@@ -768,21 +834,26 @@ func writeTGA2Tail(w *countingWriter, meta *TGA2Metadata, format postageStampFor
 	// and makes every offset stable before the extension area is serialized.
 	cursor := int64(extEnd)
 	scanLineOffset := uint32(0)
+
 	if len(meta.ScanLineTable) > 0 {
 		scanLineOffset, err = uint32FromInt64(cursor)
 		if err != nil {
 			return err
 		}
+
 		cursor += int64(len(meta.ScanLineTable)) * 4
 	}
+
 	postageOffset := uint32(0)
 	if len(postageStamp) > 0 {
 		postageOffset, err = uint32FromInt64(cursor)
 		if err != nil {
 			return err
 		}
+
 		cursor += int64(len(postageStamp))
 	}
+
 	colorCorrectionOffset := uint32(0)
 	if len(meta.ColorCorrectionTable) > 0 {
 		colorCorrectionOffset, err = uint32FromInt64(cursor)
@@ -804,6 +875,7 @@ func writeTGA2Tail(w *countingWriter, meta *TGA2Metadata, format postageStampFor
 		for i, offset := range meta.ScanLineTable {
 			binary.LittleEndian.PutUint32(table[i*4:i*4+4], offset)
 		}
+
 		if _, err := w.Write(table); err != nil {
 			return err
 		}
@@ -819,6 +891,7 @@ func writeTGA2Tail(w *countingWriter, meta *TGA2Metadata, format postageStampFor
 	if len(meta.ColorCorrectionTable) > 0 {
 		// Each correction entry is serialized as A, R, G, B 16-bit values.
 		table := make([]byte, tga2ColorCorrectionSize)
+
 		for i, entry := range meta.ColorCorrectionTable {
 			offset := i * 8
 			binary.LittleEndian.PutUint16(table[offset:offset+2], entry.A)
@@ -826,12 +899,14 @@ func writeTGA2Tail(w *countingWriter, meta *TGA2Metadata, format postageStampFor
 			binary.LittleEndian.PutUint16(table[offset+4:offset+6], entry.G)
 			binary.LittleEndian.PutUint16(table[offset+6:offset+8], entry.B)
 		}
+
 		if _, err := w.Write(table); err != nil {
 			return err
 		}
 	}
 
 	devOffset := uint32(0)
+
 	if len(developerFields) > 0 {
 		// Developer payloads follow the extension sections
 		// and are indexed by a directory written after all payloads.
@@ -841,13 +916,16 @@ func writeTGA2Tail(w *countingWriter, meta *TGA2Metadata, format postageStampFor
 			if err != nil {
 				return err
 			}
+
 			if _, err := w.Write(field.Data); err != nil {
 				return err
 			}
+
 			fieldSize, err := uint32FromInt64(int64(len(field.Data)))
 			if err != nil {
 				return err
 			}
+
 			entries[i] = developerDirectoryEntry{
 				tag:    field.Tag,
 				offset: fieldOffset,
@@ -861,18 +939,21 @@ func writeTGA2Tail(w *countingWriter, meta *TGA2Metadata, format postageStampFor
 		}
 
 		directory := make([]byte, 2+len(entries)*10)
+
 		fieldCount, err := uint16FromInt(len(entries))
 		if err != nil {
 			return err
 		}
 
 		binary.LittleEndian.PutUint16(directory[:2], fieldCount)
+
 		for i, entry := range entries {
 			offset := 2 + i*10
 			binary.LittleEndian.PutUint16(directory[offset:offset+2], entry.tag)
 			binary.LittleEndian.PutUint32(directory[offset+2:offset+6], entry.offset)
 			binary.LittleEndian.PutUint32(directory[offset+6:offset+10], entry.size)
 		}
+
 		if _, err := w.Write(directory); err != nil {
 			return err
 		}
@@ -886,12 +967,15 @@ func developerFieldsForEncoding(meta *TGA2Metadata) ([]DeveloperField, error) {
 	if len(meta.DeveloperFields) > 0 && len(meta.DeveloperArea) > 0 {
 		return nil, metadataError("developer_fields", "cannot be combined with developer_area")
 	}
+
 	if len(meta.DeveloperFields) > math.MaxUint16 {
 		return nil, metadataError("developer_fields", "more than 65535 fields")
 	}
+
 	if len(meta.DeveloperFields) > 0 {
 		return meta.DeveloperFields, nil
 	}
+
 	if len(meta.DeveloperArea) == 0 {
 		return nil, nil
 	}
@@ -907,6 +991,7 @@ func writeFooter(w io.Writer, extOffset, devOffset uint32) error {
 	copy(footer[8:], []byte(tga2FooterSignature))
 
 	_, err := w.Write(footer)
+
 	return err
 }
 
@@ -923,6 +1008,7 @@ func buildExtensionArea(meta *TGA2Metadata, postageOffset, colorCorrectionOffset
 	writeASCIIZ(ext[tga2OffSoftwareID:tga2OffSoftwareID+41], meta.SoftwareID)
 
 	binary.LittleEndian.PutUint16(ext[tga2OffSoftwareVer:tga2OffSoftwareVer+2], meta.SoftwareVersion)
+
 	ext[tga2OffSoftwareVer+2] = meta.SoftwareVersionLetter
 
 	keyColor := uint32(meta.KeyColor.A)<<24 |
@@ -942,6 +1028,7 @@ func buildExtensionArea(meta *TGA2Metadata, postageOffset, colorCorrectionOffset
 	binary.LittleEndian.PutUint32(ext[tga2OffColorCorrect:tga2OffColorCorrect+4], colorCorrectionOffset)
 	binary.LittleEndian.PutUint32(ext[tga2OffPostageStamp:tga2OffPostageStamp+4], postageOffset)
 	binary.LittleEndian.PutUint32(ext[tga2OffScanLine:tga2OffScanLine+4], scanLineOffset)
+
 	ext[tga2OffAttrType] = meta.AttributesType
 
 	return ext
@@ -958,14 +1045,17 @@ func resolveGamma(meta *TGA2Metadata) (uint16, uint16, bool) {
 	}
 
 	const den = 1000.0
+
 	numFloat := math.Round(meta.Gamma * den)
+
 	if numFloat <= 0 || numFloat > math.MaxUint16 {
 		return 0, 0, false
 	}
 
 	// numFloat range is checked above.
-	// #nosec G115 -- conversion is bounded.
+	// #nosec G115 // conversion is bounded.
 	num := uint16(numFloat)
+
 	return num, uint16(den), true
 }
 
@@ -1008,6 +1098,7 @@ func writeTimestamp(dst []byte, ts time.Time) {
 		if err != nil {
 			return
 		}
+
 		binary.LittleEndian.PutUint16(dst[i*2:i*2+2], v)
 	}
 }
@@ -1029,6 +1120,7 @@ func writeJobDuration(dst []byte, d time.Duration) {
 		if err != nil {
 			return
 		}
+
 		binary.LittleEndian.PutUint16(dst[i*2:i*2+2], v)
 	}
 }
@@ -1039,9 +1131,11 @@ func postageBytesPerPixel(format postageStampFormat) (int, error) {
 		if format.grayscale && format.depth != 8 && format.depth != 16 {
 			return 0, ErrUnsupported
 		}
+
 		if len(format.palette) > 0 && format.depth != 8 {
 			return 0, ErrUnsupported
 		}
+
 		return (format.depth + 7) / 8, nil
 	}
 
@@ -1074,6 +1168,7 @@ func decodePostageStamp(pixels []byte, width, height int, format postageStampFor
 	}
 
 	thumb := image.NewNRGBA(image.Rect(0, 0, width, height))
+
 	bytesPerPixel, err := postageBytesPerPixel(format)
 	if err != nil {
 		return nil, err
@@ -1081,6 +1176,7 @@ func decodePostageStamp(pixels []byte, width, height int, format postageStampFor
 
 	for i, offset := 0, 0; i < width*height; i++ {
 		var pixel color.NRGBA
+
 		switch {
 		case format.grayscale && format.depth == 8:
 			pixel = color.NRGBA{R: pixels[offset], G: pixels[offset], B: pixels[offset], A: 0xff}
@@ -1100,7 +1196,9 @@ func decodePostageStamp(pixels []byte, width, height int, format postageStampFor
 		default:
 			return nil, ErrUnsupported
 		}
+
 		thumb.SetNRGBA(i%width, i/width, pixel)
+
 		offset += bytesPerPixel
 	}
 
@@ -1116,9 +1214,11 @@ func buildPostageStamp(img image.Image, format postageStampFormat, originBottom 
 	b := img.Bounds()
 	w := b.Dx()
 	h := b.Dy()
+
 	if w <= 0 || h <= 0 {
 		return nil, ErrFormat
 	}
+
 	if w > 255 || h > 255 {
 		return nil, ErrFormat
 	}
@@ -1127,6 +1227,7 @@ func buildPostageStamp(img image.Image, format postageStampFormat, originBottom 
 	if err != nil {
 		return nil, err
 	}
+
 	hb, err := byteFromInt(h)
 	if err != nil {
 		return nil, err
@@ -1136,6 +1237,7 @@ func buildPostageStamp(img image.Image, format postageStampFormat, originBottom 
 	if err != nil {
 		return nil, err
 	}
+
 	out := make([]byte, 2+w*h*bytesPerPixel)
 	out[0] = wb
 	out[1] = hb
@@ -1147,6 +1249,7 @@ func buildPostageStamp(img image.Image, format postageStampFormat, originBottom 
 		}
 
 		dst := out[2+row*w*bytesPerPixel:]
+
 		switch {
 		case len(format.palette) > 0:
 			for x := range w {
@@ -1154,6 +1257,7 @@ func buildPostageStamp(img image.Image, format postageStampFormat, originBottom 
 				if err != nil {
 					return nil, err
 				}
+
 				dst[x] = index
 			}
 
@@ -1161,6 +1265,7 @@ func buildPostageStamp(img image.Image, format postageStampFormat, originBottom 
 			for x := range w {
 				gray := color.GrayModel.Convert(img.At(b.Min.X+x, y)).(color.Gray)
 				dst[x*bytesPerPixel] = gray.Y
+
 				if bytesPerPixel == 2 {
 					nrgba := color.NRGBAModel.Convert(img.At(b.Min.X+x, y)).(color.NRGBA)
 					dst[x*2+1] = nrgba.A
@@ -1184,7 +1289,7 @@ func uint16FromInt(v int) (uint16, error) {
 	}
 
 	// Range is checked above.
-	// #nosec G115 -- conversion is bounded.
+	// #nosec G115 // conversion is bounded.
 	return uint16(v), nil
 }
 
@@ -1195,7 +1300,7 @@ func byteFromInt(v int) (byte, error) {
 	}
 
 	// Range is checked above.
-	// #nosec G115 -- conversion is bounded.
+	// #nosec G115 // conversion is bounded.
 	return byte(v), nil
 }
 
@@ -1206,6 +1311,6 @@ func uint32FromInt64(v int64) (uint32, error) {
 	}
 
 	// Range is checked above.
-	// #nosec G115 -- conversion is bounded.
+	// #nosec G115 // conversion is bounded.
 	return uint32(v), nil
 }

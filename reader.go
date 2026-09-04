@@ -87,15 +87,18 @@ func DecodeConfig(r io.Reader) (image.Config, error) {
 	}
 
 	var cm color.Model
+
 	switch header.imageType {
 	case typeTrueColor, typeRLETrueColor:
 		cm = color.NRGBAModel
+
 	case typeGrayscale, typeRLEGrayscale:
 		if header.pixelDepth == 16 {
 			cm = color.NRGBAModel
 		} else {
 			cm = color.GrayModel
 		}
+
 	case typePaletted, typeRLEPaletted:
 		cm = palette
 	}
@@ -114,6 +117,7 @@ func readColorMap(r io.Reader, header parsedHeader) (color.Palette, error) {
 	}
 
 	entryBytes := (int(header.colorMapDepth) + 7) / 8
+
 	paletteBytes, err := checkedMul(header.colorMapLen, entryBytes)
 	if err != nil {
 		return nil, err
@@ -127,6 +131,7 @@ func readColorMap(r io.Reader, header parsedHeader) (color.Palette, error) {
 	palette := make(color.Palette, header.colorMapLen)
 	for i := range header.colorMapLen {
 		offset := i * entryBytes
+
 		switch header.colorMapDepth {
 		case 15, 16:
 			v := uint16(rawPalette[offset]) | uint16(rawPalette[offset+1])<<8
@@ -178,6 +183,7 @@ func decode(r io.Reader, opts DecodeOptions) (img image.Image, err error) {
 	if err != nil {
 		return nil, err
 	}
+
 	if err := validateDecodeSize(header, opts); err != nil {
 		return nil, err
 	}
@@ -193,8 +199,8 @@ func decode(r io.Reader, opts DecodeOptions) (img image.Image, err error) {
 		return nil, err
 	}
 
-	// TGA stores pixels from the descriptor-selected corner; normalize all
-	// supported origins to Go's top-left coordinate system after decoding.
+	// TGA stores pixels from the descriptor-selected corner;
+	// normalize all supported origins to Go's top-left coordinate system after decoding.
 	flipY := (header.descriptor & maskOriginTop) == 0
 	flipX := header.descriptor&maskOriginRight != 0
 
@@ -214,7 +220,10 @@ func decode(r io.Reader, opts DecodeOptions) (img image.Image, err error) {
 		if header.pixelDepth == 16 {
 			return decodeGray16(br, header.width, header.height, flipX, flipY)
 		}
-		return decodeUncompressed(br, header.width, header.height, header.pixelDepth, false, flipX, flipY)
+
+		return decodeUncompressed(
+			br, header.width, header.height, header.pixelDepth, false, flipX, flipY,
+		)
 
 	case typeRLETrueColor:
 		return decodeRLE(
@@ -231,7 +240,10 @@ func decode(r io.Reader, opts DecodeOptions) (img image.Image, err error) {
 		if header.pixelDepth == 16 {
 			return decodeRLEGray16(br, header.width, header.height, flipX, flipY)
 		}
-		return decodeRLE(br, header.width, header.height, header.pixelDepth, false, flipX, flipY)
+
+		return decodeRLE(
+			br, header.width, header.height, header.pixelDepth, false, flipX, flipY,
+		)
 
 	case typePaletted:
 		return decodeUncompressedPaletted(
@@ -268,16 +280,18 @@ func decode(r io.Reader, opts DecodeOptions) (img image.Image, err error) {
 func validateDecodeSize(header parsedHeader, opts DecodeOptions) error {
 	// Validate the final image allocation, not the compressed input length:
 	// a tiny RLE stream can expand to a large image.
-	// #nosec G115 -- header dimensions are validated non-negative uint16 values.
+	// #nosec G115 // header dimensions are validated non-negative uint16 values.
 	pixelCount := uint64(header.width) * uint64(header.height)
 	if opts.MaxPixels > 0 && pixelCount > opts.MaxPixels {
 		return ErrResourceLimit
 	}
 
 	bytesPerPixel := 4
+
 	switch header.imageType {
 	case typePaletted, typeRLEPaletted:
 		bytesPerPixel = 1
+
 	case typeGrayscale, typeRLEGrayscale:
 		if header.pixelDepth == 8 {
 			bytesPerPixel = 1
@@ -295,12 +309,13 @@ func validateDecodeSize(header parsedHeader, opts DecodeOptions) error {
 	if err != nil {
 		return err
 	}
+
 	decodedBytes, err := checkedMul(pixels, bytesPerPixel)
 	if err != nil {
 		return err
 	}
 
-	// #nosec G115 -- checkedMul returns a non-negative result.
+	// #nosec G115 // checkedMul returns a non-negative result.
 	if opts.MaxDecodedBytes > 0 && uint64(decodedBytes) > opts.MaxDecodedBytes {
 		return ErrResourceLimit
 	}
@@ -311,10 +326,12 @@ func validateDecodeSize(header parsedHeader, opts DecodeOptions) error {
 // readHeader reads, parses, and validates the fixed-size TGA header.
 func readHeader(r io.Reader) (parsedHeader, error) {
 	var raw [headerSize]byte
+
 	if _, err := io.ReadFull(r, raw[:]); err != nil {
 		if err == io.EOF || err == io.ErrUnexpectedEOF {
 			return parsedHeader{}, ErrHeaderTooShort
 		}
+
 		return parsedHeader{}, err
 	}
 
@@ -339,6 +356,7 @@ func parseHeader(raw [headerSize]byte) (parsedHeader, error) {
 	case 0:
 	case 1:
 		header.hasColorMap = true
+
 	default:
 		// Only 0 and 1 are defined;
 		// treating other values as "no map" would silently reinterpret malformed indexed images.
@@ -348,17 +366,26 @@ func parseHeader(raw [headerSize]byte) (parsedHeader, error) {
 	if header.width == 0 || header.height == 0 {
 		return parsedHeader{}, ErrFormat
 	}
-	if err := validateImageSpec(header.imageType, header.pixelDepth, header.hasColorMap, header.colorMapLen); err != nil {
+
+	if err := validateImageSpec(
+		header.imageType,
+		header.pixelDepth,
+		header.hasColorMap,
+		header.colorMapLen,
+	); err != nil {
 		return parsedHeader{}, err
 	}
+
 	if header.hasColorMap && !isColorMapDepth(header.colorMapDepth) {
 		return parsedHeader{}, ErrUnsupported
 	}
+
 	if header.descriptor&maskInterleave != 0 {
 		return parsedHeader{}, ErrUnsupported
 	}
 
 	header.hasAlpha = header.pixelDepth == 16 && header.descriptor&0x0f == 1
+
 	return header, nil
 }
 
@@ -367,6 +394,7 @@ func isColorMapDepth(depth uint8) bool {
 	switch depth {
 	case 15, 16, 24, 32:
 		return true
+
 	default:
 		return false
 	}
@@ -379,6 +407,7 @@ func validateImageSpec(imgType uint8, pixelDepth int, hasCMap bool, cMapLen int)
 		if !isTrueColorDepth(pixelDepth) {
 			return ErrUnsupported
 		}
+
 		// Some legacy writers store an unused color map with true-color data.
 		// The image type determines whether pixel indices use the map.
 
@@ -386,6 +415,7 @@ func validateImageSpec(imgType uint8, pixelDepth int, hasCMap bool, cMapLen int)
 		if pixelDepth != 8 && pixelDepth != 16 {
 			return ErrUnsupported
 		}
+
 		if hasCMap {
 			return ErrFormat
 		}
@@ -394,6 +424,7 @@ func validateImageSpec(imgType uint8, pixelDepth int, hasCMap bool, cMapLen int)
 		if pixelDepth != 8 {
 			return ErrUnsupported
 		}
+
 		if !hasCMap || cMapLen == 0 {
 			return ErrFormat
 		}
@@ -410,6 +441,7 @@ func isTrueColorDepth(pixelDepth int) bool {
 	switch pixelDepth {
 	case 15, 16, 24, 32:
 		return true
+
 	default:
 		return false
 	}
@@ -427,14 +459,17 @@ func checkedMul(a, b int) (int, error) {
 // decodeUncompressed reads uncompressed true-color or grayscale image data.
 func decodeUncompressed(r io.Reader, w, h, depth int, hasAlpha, flipX, flipY bool) (image.Image, error) {
 	bytesPerPixel := (depth + 7) / 8
+
 	rowSize, err := checkedMul(w, bytesPerPixel)
 	if err != nil {
 		return nil, err
 	}
+
 	totalPixels, err := checkedMul(w, h)
 	if err != nil {
 		return nil, err
 	}
+
 	if depth != 8 {
 		if _, err := checkedMul(totalPixels, 4); err != nil {
 			return nil, err
@@ -495,13 +530,16 @@ func decodeGray16(r io.Reader, w, h int, flipX, flipY bool) (image.Image, error)
 	if err != nil {
 		return nil, err
 	}
+
 	totalPixels, err := checkedMul(w, h)
 	if err != nil {
 		return nil, err
 	}
+
 	if _, err := checkedMul(totalPixels, 4); err != nil {
 		return nil, err
 	}
+
 	img := image.NewNRGBA(image.Rect(0, 0, w, h))
 	row := make([]byte, rowSize)
 
@@ -536,9 +574,11 @@ func decodeRLEGray16(r *bufio.Reader, w, h int, flipX, flipY bool) (image.Image,
 	if err != nil {
 		return nil, err
 	}
+
 	if _, err := checkedMul(total, 4); err != nil {
 		return nil, err
 	}
+
 	img := image.NewNRGBA(image.Rect(0, 0, w, h))
 	pixel := make([]byte, 2)
 	out := 0
@@ -561,6 +601,7 @@ func decodeRLEGray16(r *bufio.Reader, w, h int, flipX, flipY bool) (image.Image,
 					return nil, err
 				}
 			}
+
 			i := out * 4
 			img.Pix[i], img.Pix[i+1], img.Pix[i+2], img.Pix[i+3] = pixel[0], pixel[0], pixel[0], pixel[1]
 			out++
@@ -570,6 +611,7 @@ func decodeRLEGray16(r *bufio.Reader, w, h int, flipX, flipY bool) (image.Image,
 	if flipY {
 		flipImageVertically(img, w, h)
 	}
+
 	if flipX {
 		flipImageHorizontally(img, w, h)
 	}
@@ -578,10 +620,17 @@ func decodeRLEGray16(r *bufio.Reader, w, h int, flipX, flipY bool) (image.Image,
 }
 
 // decodeUncompressedPaletted reads uncompressed color-mapped image data.
-func decodeUncompressedPaletted(r io.Reader, w, h, depth int, flipX, flipY bool, pal color.Palette, colorMapStart, colorMapLen int) (image.Image, error) {
+func decodeUncompressedPaletted(
+	r io.Reader,
+	w, h, depth int,
+	flipX, flipY bool,
+	pal color.Palette,
+	colorMapStart, colorMapLen int,
+) (image.Image, error) {
 	if depth != 8 {
 		return nil, ErrUnsupported
 	}
+
 	if _, err := checkedMul(w, h); err != nil {
 		return nil, err
 	}
@@ -594,12 +643,14 @@ func decodeUncompressedPaletted(r io.Reader, w, h, depth int, flipX, flipY bool,
 		if flipY {
 			destY = h - 1 - y
 		}
+
 		destOffset := destY * stride
 		row := img.Pix[destOffset : destOffset+w]
 
 		if _, err := io.ReadFull(r, row); err != nil {
 			return nil, err
 		}
+
 		if err := normalizePaletteIndices(
 			row,
 			row,
@@ -621,17 +672,21 @@ func decodeUncompressedPaletted(r io.Reader, w, h, depth int, flipX, flipY bool,
 // RLE packets may cross scan lines; chunks are placed into logical rows directly.
 func decodeRLE(r *bufio.Reader, w, h, depth int, hasAlpha, flipX, flipY bool) (image.Image, error) {
 	bytesPerPixel := (depth + 7) / 8
+
 	totalPixels, err := checkedMul(w, h)
 	if err != nil {
 		return nil, err
 	}
+
 	if _, err := checkedMul(totalPixels, 4); err != nil {
 		return nil, err
 	}
 
-	var img image.Image
-	var outPix []byte
-	var isGray bool
+	var (
+		img    image.Image
+		outPix []byte
+		isGray bool
+	)
 
 	if depth == 8 {
 		gray := image.NewGray(image.Rect(0, 0, w, h))
@@ -645,14 +700,18 @@ func decodeRLE(r *bufio.Reader, w, h, depth int, hasAlpha, flipX, flipY bool) (i
 	}
 
 	pixelBuf := make([]byte, bytesPerPixel)
+
 	rawBufferSize, err := checkedMul(128, bytesPerPixel)
 	if err != nil {
 		return nil, err
 	}
+
 	var rawBuf []byte
+
 	if depth != 8 || flipY {
 		rawBuf = make([]byte, rawBufferSize)
 	}
+
 	pixelsRead := 0
 
 	for pixelsRead < totalPixels {
@@ -716,6 +775,7 @@ func decodeRLE(r *bufio.Reader, w, h, depth int, hasAlpha, flipX, flipY bool) (i
 					if _, err := io.ReadFull(r, buf); err != nil {
 						return nil, err
 					}
+
 					writeRLEGrayRaw(outPix, w, pixelsRead, buf)
 				} else {
 					if _, err := io.ReadFull(r, outPix[pixelsRead:pixelsRead+count]); err != nil {
@@ -727,6 +787,7 @@ func decodeRLE(r *bufio.Reader, w, h, depth int, hasAlpha, flipX, flipY bool) (i
 				if err != nil {
 					return nil, err
 				}
+
 				buf := rawBuf[:rawLen]
 				if _, err := io.ReadFull(r, buf); err != nil {
 					return nil, err
@@ -760,6 +821,7 @@ func writeRLEGrayRun(dst []byte, w, start, count int, value byte) {
 		row := dst[y*w+x : y*w+x+chunk]
 		row[0] = value
 		replicatePattern(row, 1)
+
 		start += chunk
 		count -= chunk
 	}
@@ -773,6 +835,7 @@ func writeRLEGrayRaw(dst []byte, w, start int, src []byte) {
 		chunk := min(len(src), w-x)
 		y = (len(dst)/w - 1) - y
 		copy(dst[y*w+x:y*w+x+chunk], src[:chunk])
+
 		start += chunk
 		src = src[chunk:]
 	}
@@ -781,6 +844,7 @@ func writeRLEGrayRaw(dst []byte, w, start int, src []byte) {
 // writeRLETrueColorRun writes a repeated converted pixel into logical rows.
 func writeRLETrueColorRun(dst []byte, w, start, count int, r, g, b, a byte) {
 	pixel := [4]byte{r, g, b, a}
+
 	for count > 0 {
 		x := start % w
 		y := start / w
@@ -789,6 +853,7 @@ func writeRLETrueColorRun(dst []byte, w, start, count int, r, g, b, a byte) {
 		row := dst[(y*w+x)*4 : (y*w+x+chunk)*4]
 		copy(row[:4], pixel[:])
 		replicatePattern(row, 4)
+
 		start += chunk
 		count -= chunk
 	}
@@ -798,6 +863,7 @@ func writeRLETrueColorRun(dst []byte, w, start, count int, r, g, b, a byte) {
 func writeRLETrueColorRaw(dst []byte, w, start int, src []byte, count, depth int, hasAlpha bool) {
 	bytesPerPixel := (depth + 7) / 8
 	srcOffset := 0
+
 	for count > 0 {
 		x := start % w
 		y := start / w
@@ -806,6 +872,7 @@ func writeRLETrueColorRaw(dst []byte, w, start int, src []byte, count, depth int
 		dstOffset := (y*w + x) * 4
 		srcEnd := srcOffset + chunk*bytesPerPixel
 		convertBufferToNRGBA(dst[dstOffset:], src[srcOffset:srcEnd], chunk, depth, hasAlpha)
+
 		start += chunk
 		count -= chunk
 		srcOffset = srcEnd
@@ -830,10 +897,12 @@ func decodeRLEPaletted(
 
 	img := image.NewPaletted(image.Rect(0, 0, w, h), pal)
 	outPix := img.Pix
+
 	totalPixels, err := checkedMul(w, h)
 	if err != nil {
 		return nil, err
 	}
+
 	pixelsRead := 0
 	rawBuf := make([]byte, 128)
 
@@ -858,6 +927,7 @@ func decodeRLEPaletted(
 			if err != nil {
 				return nil, err
 			}
+
 			val, err = normalizePaletteIndex(val, colorMapStart, colorMapLen)
 			if err != nil {
 				return nil, err
@@ -896,6 +966,7 @@ func decodeRLEPaletted(
 				return nil, err
 			}
 		}
+
 		pixelsRead += count
 	}
 
@@ -916,6 +987,7 @@ func writeRLEPaletteRun(dst []byte, w, start, count int, value byte) {
 		row := dst[y*w+x : y*w+x+chunk]
 		row[0] = value
 		replicatePattern(row, 1)
+
 		start += chunk
 		count -= chunk
 	}
@@ -924,6 +996,7 @@ func writeRLEPaletteRun(dst []byte, w, start, count int, value byte) {
 // writeRLEPaletteRaw validates and writes raw palette indices into logical rows.
 func writeRLEPaletteRaw(dst []byte, w, start int, src []byte, colorMapStart, colorMapLen int) error {
 	srcOffset := 0
+
 	for len(src) > 0 {
 		x := start % w
 		y := start / w
@@ -953,13 +1026,16 @@ func normalizePaletteIndices(dst, src []byte, colorMapStart, colorMapLen int) er
 	if colorMapStart == 0 && colorMapLen == 256 {
 		return nil
 	}
+
 	if colorMapStart == 0 {
 		for i, index := range src {
 			if int(index) >= colorMapLen {
 				return ErrPaletteIndex
 			}
+
 			dst[i] = index
 		}
+
 		return nil
 	}
 
@@ -968,6 +1044,7 @@ func normalizePaletteIndices(dst, src []byte, colorMapStart, colorMapLen int) er
 		if err != nil {
 			return err
 		}
+
 		dst[i] = normalized
 	}
 
@@ -986,7 +1063,8 @@ func normalizePaletteIndex(index byte, colorMapStart, colorMapLen int) (byte, er
 	}
 
 	normalized := value - colorMapStart
-	return byte(normalized), nil // #nosec G115 -- normalized is within [0, 255].
+
+	return byte(normalized), nil // #nosec G115 // normalized is within [0, 255].
 }
 
 // convertRowToNRGBA converts one row of TGA BGR/BGRA bytes to NRGBA (RGBA).
@@ -1008,6 +1086,7 @@ func convertRowToNRGBA(dst []byte, src []byte, w int, depth int, hasAlpha bool) 
 func convertRow16ToNRGBA(dst []byte, src []byte, hasAlpha bool) {
 	if hasAlpha {
 		convertRow16ToNRGBAAlpha(dst, src)
+
 		return
 	}
 
@@ -1020,6 +1099,7 @@ func convertRow16ToNRGBAOpaque(dst []byte, src []byte) {
 	if bulk > 0 {
 		simd.RGB555ToRGBA(dst[:bulk/2*4], src[:bulk])
 	}
+
 	if bulk == len(src) {
 		return
 	}
@@ -1027,6 +1107,7 @@ func convertRow16ToNRGBAOpaque(dst []byte, src []byte) {
 	dst = dst[bulk/2*4:]
 	src = src[bulk:]
 	di := 0
+
 	for si := 0; si < len(src); si += 2 {
 		v := uint16(src[si]) | uint16(src[si+1])<<8
 		r := byte((v >> 10) & 0x1f)
@@ -1046,6 +1127,7 @@ func convertRow16ToNRGBAAlpha(dst []byte, src []byte) {
 	if bulk > 0 {
 		simd.RGB555AlphaToRGBA(dst[:bulk/2*4], src[:bulk])
 	}
+
 	if bulk == len(src) {
 		return
 	}
@@ -1053,6 +1135,7 @@ func convertRow16ToNRGBAAlpha(dst []byte, src []byte) {
 	dst = dst[bulk/2*4:]
 	src = src[bulk:]
 	di := 0
+
 	for si := 0; si < len(src); si += 2 {
 		v := uint16(src[si]) | uint16(src[si+1])<<8
 		r := byte((v >> 10) & 0x1f)
@@ -1086,6 +1169,7 @@ func decode16BitTrueColor(v uint16, hasAlpha bool) color.NRGBA {
 // 5-bit fields are in 0..31, safe for uint8.
 func decodeRGB555(v uint16) color.NRGBA {
 	const mask5 = 0x1f
+
 	r := byte((v >> 10) & mask5)
 	g := byte((v >> 5) & mask5)
 	b := byte(v & mask5)
@@ -1109,8 +1193,10 @@ func replicatePattern(dst []byte, unit int) {
 
 // flipImageVertically flips the image in place along the horizontal axis.
 func flipImageVertically(img image.Image, _, h int) {
-	var pix []uint8
-	var stride int
+	var (
+		pix    []uint8
+		stride int
+	)
 
 	// Get pixel data
 	switch m := img.(type) {
@@ -1146,9 +1232,11 @@ func flipImageVertically(img image.Image, _, h int) {
 
 // flipImageHorizontally flips the image in place along the vertical axis.
 func flipImageHorizontally(img image.Image, w, h int) {
-	var pix []uint8
-	var stride int
-	var pixelSize int
+	var (
+		pix       []uint8
+		stride    int
+		pixelSize int
+	)
 
 	switch m := img.(type) {
 	case *image.NRGBA:
@@ -1175,6 +1263,7 @@ func flipImageHorizontally(img image.Image, w, h int) {
 		for x := 0; x < w/2; x++ {
 			left := x * pixelSize
 			right := (w - 1 - x) * pixelSize
+
 			for i := range pixelSize {
 				row[left+i], row[right+i] = row[right+i], row[left+i]
 			}

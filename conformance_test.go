@@ -18,6 +18,7 @@ func makeConformanceTrueColor(depth int, rle bool, descriptor byte) []byte {
 	if rle {
 		imageType = typeRLETrueColor
 	}
+
 	header := []byte{
 		0, 0, imageType,
 		0, 0, 0, 0, 0,
@@ -27,9 +28,11 @@ func makeConformanceTrueColor(depth int, rle bool, descriptor byte) []byte {
 	}
 	bytesPerPixel := (depth + 7) / 8
 	pixels := make([]byte, 4*bytesPerPixel)
+
 	for i := range pixels {
 		pixels[i] = byte(i*17 + 3)
 	}
+
 	if rle {
 		pixels = append([]byte{0x03}, pixels...)
 	}
@@ -43,6 +46,7 @@ func makeConformanceGray(depth int, rle bool, descriptor byte) []byte {
 	if rle {
 		imageType = typeRLEGrayscale
 	}
+
 	header := []byte{
 		0, 0, imageType,
 		0, 0, 0, 0, 0,
@@ -52,9 +56,11 @@ func makeConformanceGray(depth int, rle bool, descriptor byte) []byte {
 	}
 	bytesPerPixel := depth / 8
 	pixels := make([]byte, 4*bytesPerPixel)
+
 	for i := range pixels {
 		pixels[i] = byte(i*29 + 5)
 	}
+
 	if rle {
 		pixels = append([]byte{0x03}, pixels...)
 	}
@@ -68,6 +74,7 @@ func makeConformancePaletted(rle bool, descriptor byte) []byte {
 	if rle {
 		imageType = typeRLEPaletted
 	}
+
 	header := []byte{
 		0, 1, imageType,
 		2, 0, 2, 0, 24,
@@ -80,6 +87,7 @@ func makeConformancePaletted(rle bool, descriptor byte) []byte {
 		0, 255, 0,
 	}
 	indices := []byte{2, 3, 2, 3}
+
 	if rle {
 		indices = append([]byte{0x03}, indices...)
 	}
@@ -90,39 +98,57 @@ func makeConformancePaletted(rle bool, descriptor byte) []byte {
 func TestConformanceMatrix(t *testing.T) {
 	for _, depth := range []int{15, 16, 24, 32} {
 		for _, rle := range []bool{false, true} {
-			for _, descriptor := range []byte{0, maskOriginRight, maskOriginTop, maskOriginTop | maskOriginRight} {
+			for _, descriptor := range []byte{
+				0, maskOriginRight, maskOriginTop, maskOriginTop | maskOriginRight,
+			} {
 				name := "true-color"
 				if rle {
 					name += "/rle"
 				}
-				t.Run(fmt.Sprintf("%s/%dbit/descriptor-%02x", name, depth, descriptor), func(t *testing.T) {
-					data := makeConformanceTrueColor(depth, rle, descriptor)
-					if _, err := Decode(bytes.NewReader(data)); err != nil {
-						t.Fatalf("Decode depth=%d rle=%t descriptor=0x%02x: %v", depth, rle, descriptor, err)
-					}
-				})
+
+				t.Run(
+					fmt.Sprintf("%s/%dbit/descriptor-%02x", name, depth, descriptor),
+					func(t *testing.T) {
+						data := makeConformanceTrueColor(depth, rle, descriptor)
+						if _, err := Decode(bytes.NewReader(data)); err != nil {
+							t.Fatalf(
+								"Decode depth=%d rle=%t descriptor=0x%02x: %v",
+								depth, rle, descriptor, err,
+							)
+						}
+					},
+				)
 			}
 		}
 	}
 
 	for _, depth := range []int{8, 16} {
 		for _, rle := range []bool{false, true} {
-			for _, descriptor := range []byte{0, maskOriginRight, maskOriginTop, maskOriginTop | maskOriginRight} {
+			for _, descriptor := range []byte{
+				0, maskOriginRight, maskOriginTop, maskOriginTop | maskOriginRight,
+			} {
 				data := makeConformanceGray(depth, rle, descriptor)
 				if _, err := Decode(bytes.NewReader(data)); err != nil {
-					t.Fatalf("Decode grayscale depth=%d rle=%t descriptor=0x%02x: %v", depth, rle, descriptor, err)
+					t.Fatalf(
+						"Decode grayscale depth=%d rle=%t descriptor=0x%02x: %v",
+						depth, rle, descriptor, err,
+					)
 				}
 			}
 		}
 	}
 
 	for _, rle := range []bool{false, true} {
-		for _, descriptor := range []byte{0, maskOriginRight, maskOriginTop, maskOriginTop | maskOriginRight} {
+		for _, descriptor := range []byte{
+			0, maskOriginRight, maskOriginTop, maskOriginTop | maskOriginRight,
+		} {
 			data := makeConformancePaletted(rle, descriptor)
+
 			decoded, err := Decode(bytes.NewReader(data))
 			if err != nil {
 				t.Fatalf("Decode palette rle=%t descriptor=0x%02x: %v", rle, descriptor, err)
 			}
+
 			if len(decoded.(*image.Paletted).Palette) != 2 {
 				t.Fatalf("palette length = %d, want 2", len(decoded.(*image.Paletted).Palette))
 			}
@@ -139,10 +165,26 @@ func TestConformanceMalformedMatrix(t *testing.T) {
 		data []byte
 		want error
 	}{
-		{name: "truncated_header", data: valid[:headerSize-1], want: ErrHeaderTooShort},
-		{name: "truncated_raw", data: valid[:len(valid)-1], want: ErrTruncated},
-		{name: "truncated_rle", data: validRLE[:len(validRLE)-1], want: ErrTruncated},
-		{name: "truncated_palette", data: validPalette[:len(validPalette)-1], want: ErrTruncated},
+		{
+			name: "truncated_header",
+			data: valid[:headerSize-1],
+			want: ErrHeaderTooShort,
+		},
+		{
+			name: "truncated_raw",
+			data: valid[:len(valid)-1],
+			want: ErrTruncated,
+		},
+		{
+			name: "truncated_rle",
+			data: validRLE[:len(validRLE)-1],
+			want: ErrTruncated,
+		},
+		{
+			name: "truncated_palette",
+			data: validPalette[:len(validPalette)-1],
+			want: ErrTruncated,
+		},
 		{
 			name: "invalid_palette_index",
 			data: append(append([]byte(nil), validPalette[:24]...), 9, 2, 2, 3),
@@ -169,7 +211,10 @@ func TestConformanceMalformedMatrix(t *testing.T) {
 
 	large := makeConformanceTrueColor(24, false, maskOriginTop)
 	large[12], large[13], large[14], large[15] = 0xff, 0xff, 0xff, 0xff
-	if _, err := DecodeWithOptions(bytes.NewReader(large), DecodeOptions{MaxPixels: 1}); !errors.Is(err, ErrResourceLimit) {
+
+	if _, err := DecodeWithOptions(
+		bytes.NewReader(large), DecodeOptions{MaxPixels: 1},
+	); !errors.Is(err, ErrResourceLimit) {
 		t.Fatalf("large image error = %v, want %v", err, ErrResourceLimit)
 	}
 }

@@ -41,10 +41,12 @@ func makeRawTGA24(width, height int, originTop bool) []byte {
 
 func TestDecodeConfig(t *testing.T) {
 	data := makeRawTGA24(10, 20, true)
+
 	cfg, err := DecodeConfig(bytes.NewReader(data))
 	if err != nil {
 		t.Fatalf("DecodeConfig: %v", err)
 	}
+
 	if cfg.Width != 10 || cfg.Height != 20 {
 		t.Errorf("expected 10x20, got %dx%d", cfg.Width, cfg.Height)
 	}
@@ -67,14 +69,22 @@ func TestDecodeConfig_ReadsImageIDAndColorMap(t *testing.T) {
 	if err != nil {
 		t.Fatalf("DecodeConfig: %v", err)
 	}
+
 	palette, ok := config.ColorModel.(color.Palette)
 	if !ok {
 		t.Fatalf("ColorModel=%T, want color.Palette", config.ColorModel)
 	}
+
 	if len(palette) != 2 {
 		t.Fatalf("palette length=%d, want=2", len(palette))
 	}
-	if got := color.NRGBAModel.Convert(palette[1]).(color.NRGBA); got != (color.NRGBA{R: 255, G: 0, B: 0, A: 255}) {
+
+	if got := color.NRGBAModel.Convert(palette[1]).(color.NRGBA); got != (color.NRGBA{
+		R: 255,
+		G: 0,
+		B: 0,
+		A: 255,
+	}) {
 		t.Fatalf("palette[1]=%+v", got)
 	}
 }
@@ -96,6 +106,7 @@ func TestDecodeWithOptions_Limits(t *testing.T) {
 	if err != nil {
 		t.Fatalf("zero-value options: %v", err)
 	}
+
 	if !decoded.Bounds().Eq(image.Rect(0, 0, 2, 2)) {
 		t.Fatalf("bounds = %v, want 2x2", decoded.Bounds())
 	}
@@ -116,17 +127,23 @@ func TestDecodeRejectsPixelBufferOverflow(t *testing.T) {
 		{width: maxInt/3 + 1, depth: 24},
 		{width: maxInt/4 + 1, depth: 32},
 	} {
-		if _, err := decodeUncompressed(bytes.NewReader(nil), test.width, 1, test.depth, true, false, false); !errors.Is(err, ErrFormat) {
+		if _, err := decodeUncompressed(
+			bytes.NewReader(nil), test.width, 1, test.depth, true, false, false,
+		); !errors.Is(err, ErrFormat) {
 			t.Fatalf("width=%d depth=%d error = %v, want ErrFormat", test.width, test.depth, err)
 		}
 	}
-	if _, err := decodeGray16(bytes.NewReader(nil), maxInt/2+1, 1, false, false); !errors.Is(err, ErrFormat) {
+
+	if _, err := decodeGray16(
+		bytes.NewReader(nil), maxInt/2+1, 1, false, false,
+	); !errors.Is(err, ErrFormat) {
 		t.Fatalf("gray16 error = %v, want ErrFormat", err)
 	}
 }
 
 func TestDecodeAndConfig_HeaderValidation(t *testing.T) {
 	validTrueColor := makeRawTGA24(1, 1, true)
+
 	validRLETrueColor := append([]byte{
 		0, 0, typeRLETrueColor,
 		0, 0, 0, 0, 0,
@@ -146,16 +163,20 @@ func TestDecodeAndConfig_HeaderValidation(t *testing.T) {
 
 	invalidColorMapType := append([]byte(nil), validTrueColor...)
 	invalidColorMapType[1] = 2
+
 	trueColorWithColorMap := append([]byte(nil), validTrueColor[:headerSize]...)
 	trueColorWithColorMap[1] = 1
 	trueColorWithColorMap[5], trueColorWithColorMap[7] = 1, 24
 	trueColorWithColorMap = append(trueColorWithColorMap, 0, 255, 0, 0, 0, 255)
 	unsupportedDepth := append([]byte(nil), validTrueColor...)
 	unsupportedDepth[16] = 12
+
 	zeroColorMapDepth := append([]byte(nil), validPaletted...)
 	zeroColorMapDepth[7] = 0
+
 	zeroWidth := append([]byte(nil), validTrueColor...)
 	zeroWidth[12], zeroWidth[13] = 0, 0
+
 	palettedWithoutColorMap := append([]byte(nil), validTrueColor...)
 	palettedWithoutColorMap[2], palettedWithoutColorMap[16] = typePaletted, 8
 
@@ -182,12 +203,15 @@ func TestDecodeAndConfig_HeaderValidation(t *testing.T) {
 			if (configErr == nil) != (decodeErr == nil) {
 				t.Fatalf("DecodeConfig error = %v, Decode error = %v", configErr, decodeErr)
 			}
+
 			if tt.wantErr == nil {
 				return
 			}
+
 			if !errors.Is(configErr, tt.wantErr) {
 				t.Fatalf("DecodeConfig error = %v, want %v", configErr, tt.wantErr)
 			}
+
 			if !errors.Is(decodeErr, tt.wantErr) {
 				t.Fatalf("Decode error = %v, want %v", decodeErr, tt.wantErr)
 			}
@@ -208,6 +232,7 @@ func TestDecode_TrueColorWithUnusedColorMap(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Decode: %v", err)
 	}
+
 	want := color.NRGBA{R: 255, G: 0, B: 0, A: 255}
 	if got := color.NRGBAModel.Convert(decoded.At(0, 0)).(color.NRGBA); got != want {
 		t.Fatalf("pixel=%+v, want=%+v", got, want)
@@ -232,6 +257,7 @@ func TestDecode_Synthetic24Bit(t *testing.T) {
 	}
 
 	data := append(header[:], pixels...)
+
 	img, err := Decode(bytes.NewReader(data))
 	if err != nil {
 		t.Fatalf("Decode: %v", err)
@@ -275,6 +301,7 @@ func TestDecode_Origins(t *testing.T) {
 			}
 
 			got := decoded.(*image.NRGBA)
+
 			for y := range 2 {
 				for x := range 2 {
 					if actual := got.NRGBAAt(x, y); actual != want[y][x] {
@@ -306,6 +333,7 @@ func makeOriginTGA24(descriptor uint8, rle bool, pixels [][2]color.NRGBA) []byte
 	if rle {
 		imageType = typeRLETrueColor
 	}
+
 	header := []byte{
 		0, 0, imageType,
 		0, 0, 0, 0, 0,
@@ -315,16 +343,19 @@ func makeOriginTGA24(descriptor uint8, rle bool, pixels [][2]color.NRGBA) []byte
 	}
 
 	payload := make([]byte, 0, 12)
+
 	for inputY := range 2 {
 		y := inputY
 		if descriptor&maskOriginTop == 0 {
 			y = 1 - inputY
 		}
+
 		for inputX := range 2 {
 			x := inputX
 			if descriptor&maskOriginRight != 0 {
 				x = 1 - inputX
 			}
+
 			c := pixels[y][x]
 			payload = append(payload, c.B, c.G, c.R)
 		}
@@ -400,6 +431,7 @@ func TestDecode_RLEOverrun(t *testing.T) {
 	// One RLE packet: raw, count=2 (header 0x01, then 6 bytes). We only have 1 pixel expected -> overrun
 	payload := []byte{0x01, 0, 0, 0, 0, 0, 0}
 	data := append(header[:], payload...)
+
 	_, err := Decode(bytes.NewReader(data))
 	if err == nil {
 		t.Fatal("expected error for RLE overrun")
@@ -427,6 +459,7 @@ func TestDecode_RLETrueColor24(t *testing.T) {
 	}
 
 	data := append(header[:], payload...)
+
 	img, err := Decode(bytes.NewReader(data))
 	if err != nil {
 		t.Fatalf("Decode RLE true color: %v", err)
@@ -440,12 +473,15 @@ func TestDecode_RLETrueColor24(t *testing.T) {
 	p0 := nrgba.NRGBAAt(0, 0)
 	p1 := nrgba.NRGBAAt(1, 0)
 	p2 := nrgba.NRGBAAt(2, 0)
+
 	if p0 != (color.NRGBA{R: 255, G: 0, B: 0, A: 255}) {
 		t.Fatalf("pixel 0 mismatch: %+v", p0)
 	}
+
 	if p1 != (color.NRGBA{R: 255, G: 0, B: 0, A: 255}) {
 		t.Fatalf("pixel 1 mismatch: %+v", p1)
 	}
+
 	if p2 != (color.NRGBA{R: 0, G: 0, B: 255, A: 255}) {
 		t.Fatalf("pixel 2 mismatch: %+v", p2)
 	}
@@ -473,10 +509,12 @@ func TestDecode_RLECrossesRowsWithBottomOrigin(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Decode: %v", err)
 	}
+
 	nrgba, ok := img.(*image.NRGBA)
 	if !ok {
 		t.Fatalf("expected *image.NRGBA, got %T", img)
 	}
+
 	want := [2][2]color.NRGBA{
 		{{R: 0, G: 0, B: 255, A: 255}, {R: 255, G: 255, B: 255, A: 255}},
 		{{R: 255, G: 0, B: 0, A: 255}, {R: 0, G: 255, B: 0, A: 255}},
@@ -507,6 +545,7 @@ func TestDecode_RLEGrayscale8(t *testing.T) {
 	}
 
 	data := append(header[:], payload...)
+
 	img, err := Decode(bytes.NewReader(data))
 	if err != nil {
 		t.Fatalf("Decode RLE grayscale: %v", err)
@@ -520,12 +559,15 @@ func TestDecode_RLEGrayscale8(t *testing.T) {
 	if got := gray.GrayAt(0, 0).Y; got != 42 {
 		t.Fatalf("pixel 0 mismatch: %d", got)
 	}
+
 	if got := gray.GrayAt(1, 0).Y; got != 42 {
 		t.Fatalf("pixel 1 mismatch: %d", got)
 	}
+
 	if got := gray.GrayAt(2, 0).Y; got != 42 {
 		t.Fatalf("pixel 2 mismatch: %d", got)
 	}
+
 	if got := gray.GrayAt(3, 0).Y; got != 200 {
 		t.Fatalf("pixel 3 mismatch: %d", got)
 	}
@@ -545,13 +587,17 @@ func TestDecode_Gray16Alpha(t *testing.T) {
 			if tt.rle {
 				typ = typeRLEGrayscale
 			}
+
 			header := []byte{0, 0, typ, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 1, 0, 16, maskOriginTop}
+
 			img, err := Decode(bytes.NewReader(append(header, tt.data...)))
 			if err != nil {
 				t.Fatalf("Decode: %v", err)
 			}
+
 			got := img.(*image.NRGBA)
-			if got.NRGBAAt(0, 0) != (color.NRGBA{R: 10, G: 10, B: 10, A: 20}) || got.NRGBAAt(1, 0) != (color.NRGBA{R: 30, G: 30, B: 30, A: 40}) {
+			if got.NRGBAAt(0, 0) != (color.NRGBA{R: 10, G: 10, B: 10, A: 20}) ||
+				got.NRGBAAt(1, 0) != (color.NRGBA{R: 30, G: 30, B: 30, A: 40}) {
 				t.Fatalf("pixels = %v %v", got.NRGBAAt(0, 0), got.NRGBAAt(1, 0))
 			}
 		})
@@ -559,15 +605,20 @@ func TestDecode_Gray16Alpha(t *testing.T) {
 }
 
 func TestDecode_Gray16AlphaOriginAndDepth(t *testing.T) {
-	header := []byte{0, 0, typeGrayscale, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 1, 0, 16, maskOriginTop | maskOriginRight}
+	header := []byte{
+		0, 0, typeGrayscale, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 1, 0, 16, maskOriginTop | maskOriginRight,
+	}
+
 	img, err := Decode(bytes.NewReader(append(header, 30, 40, 10, 20)))
 	if err != nil {
 		t.Fatalf("Decode: %v", err)
 	}
+
 	got := img.(*image.NRGBA)
 	if got.NRGBAAt(0, 0) != (color.NRGBA{R: 10, G: 10, B: 10, A: 20}) {
 		t.Fatalf("left pixel = %+v", got.NRGBAAt(0, 0))
 	}
+
 	for _, depth := range []byte{15, 24, 32} {
 		header[16] = depth
 		if _, err := Decode(bytes.NewReader(header)); !errors.Is(err, ErrUnsupported) {
@@ -577,8 +628,11 @@ func TestDecode_Gray16AlphaOriginAndDepth(t *testing.T) {
 }
 
 func TestDecodeWithOptions_Gray16AlphaLimit(t *testing.T) {
-	header := []byte{0, 0, typeGrayscale, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 1, 0, 16, maskOriginTop}
+	header := []byte{
+		0, 0, typeGrayscale, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 1, 0, 16, maskOriginTop,
+	}
 	_, err := DecodeWithOptions(bytes.NewReader(header), DecodeOptions{MaxDecodedBytes: 7})
+
 	if !errors.Is(err, ErrResourceLimit) {
 		t.Fatalf("DecodeWithOptions error = %v, want ErrResourceLimit", err)
 	}
@@ -606,6 +660,7 @@ func TestDecode_RLEPaletted8(t *testing.T) {
 
 	data := append(header[:], palette...)
 	data = append(data, payload...)
+
 	img, err := Decode(bytes.NewReader(data))
 	if err != nil {
 		t.Fatalf("Decode RLE paletted: %v", err)
@@ -634,13 +689,39 @@ func TestDecode_PaletteIndices(t *testing.T) {
 		data    []byte
 		wantErr error
 	}{
-		{name: "non_zero_first_raw", data: makePalettedTGA(2, 2, 24, palette, []byte{2, 3}, false)},
-		{name: "non_zero_first_rle", data: makePalettedTGA(2, 2, 24, palette, []byte{2, 3}, true)},
-		{name: "below_first_raw", data: makePalettedTGA(2, 1, 24, palette[:3], []byte{1}, false), wantErr: ErrPaletteIndex},
-		{name: "below_first_rle", data: makePalettedTGA(2, 1, 24, palette[:3], []byte{1}, true), wantErr: ErrPaletteIndex},
-		{name: "at_or_above_end_raw", data: makePalettedTGA(2, 1, 24, palette[:3], []byte{3}, false), wantErr: ErrPaletteIndex},
-		{name: "at_or_above_end_rle", data: makePalettedTGA(2, 1, 24, palette[:3], []byte{3}, true), wantErr: ErrPaletteIndex},
-		{name: "unsupported_entry_depth", data: makePalettedTGA(0, 1, 8, []byte{0}, []byte{0}, false), wantErr: ErrUnsupported},
+		{
+			name: "non_zero_first_raw",
+			data: makePalettedTGA(2, 2, 24, palette, []byte{2, 3}, false),
+		},
+		{
+			name: "non_zero_first_rle",
+			data: makePalettedTGA(2, 2, 24, palette, []byte{2, 3}, true),
+		},
+		{
+			name:    "below_first_raw",
+			data:    makePalettedTGA(2, 1, 24, palette[:3], []byte{1}, false),
+			wantErr: ErrPaletteIndex,
+		},
+		{
+			name:    "below_first_rle",
+			data:    makePalettedTGA(2, 1, 24, palette[:3], []byte{1}, true),
+			wantErr: ErrPaletteIndex,
+		},
+		{
+			name:    "at_or_above_end_raw",
+			data:    makePalettedTGA(2, 1, 24, palette[:3], []byte{3}, false),
+			wantErr: ErrPaletteIndex,
+		},
+		{
+			name:    "at_or_above_end_rle",
+			data:    makePalettedTGA(2, 1, 24, palette[:3], []byte{3}, true),
+			wantErr: ErrPaletteIndex,
+		},
+		{
+			name:    "unsupported_entry_depth",
+			data:    makePalettedTGA(0, 1, 8, []byte{0}, []byte{0}, false),
+			wantErr: ErrUnsupported,
+		},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			decoded, err := Decode(bytes.NewReader(tt.data))
@@ -648,8 +729,10 @@ func TestDecode_PaletteIndices(t *testing.T) {
 				if !errors.Is(err, tt.wantErr) {
 					t.Fatalf("Decode error = %v, want %v", err, tt.wantErr)
 				}
+
 				return
 			}
+
 			if err != nil {
 				t.Fatalf("Decode: %v", err)
 			}
@@ -658,15 +741,19 @@ func TestDecode_PaletteIndices(t *testing.T) {
 			if !ok {
 				t.Fatalf("decoded image = %T, want *image.Paletted", decoded)
 			}
+
 			if len(paletted.Palette) != 2 {
 				t.Fatalf("palette length = %d, want 2", len(paletted.Palette))
 			}
+
 			if got := paletted.Pix; !bytes.Equal(got, []byte{0, 1}) {
 				t.Fatalf("normalized palette indices = %v, want [0 1]", got)
 			}
+
 			if got := color.NRGBAModel.Convert(paletted.At(0, 0)); got != (color.NRGBA{R: 255, A: 255}) {
 				t.Fatalf("palette color 0 = %+v, want red", got)
 			}
+
 			if got := color.NRGBAModel.Convert(paletted.At(1, 0)); got != (color.NRGBA{G: 255, A: 255}) {
 				t.Fatalf("palette color 1 = %+v, want green", got)
 			}
@@ -688,6 +775,7 @@ func makePalettedTGA(first, length int, depth byte, palette, indices []byte, rle
 	if rle {
 		imageType = typeRLEPaletted
 	}
+
 	header := []byte{
 		0, 1, imageType,
 		byte(first), byte(first >> 8),
@@ -705,6 +793,7 @@ func makePalettedTGA(first, length int, depth byte, palette, indices []byte, rle
 	}
 
 	data := append(append([]byte(nil), header...), palette...)
+
 	return append(data, payload...)
 }
 
@@ -787,6 +876,7 @@ func TestDecode_TrueColor16AlphaRoundTrip(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			var buf bytes.Buffer
+
 			err := EncodeWithOptions(&buf, src, &EncodeOptions{
 				PixelDepth:   16,
 				RLE:          tt.rle,
@@ -805,7 +895,9 @@ func TestDecode_TrueColor16AlphaRoundTrip(t *testing.T) {
 			if err != nil {
 				t.Fatalf("Decode: %v", err)
 			}
+
 			got := decoded.(*image.NRGBA)
+
 			for y := range 2 {
 				for x := range 2 {
 					wantSrc := src.NRGBAAt(x, y)
@@ -813,6 +905,7 @@ func TestDecode_TrueColor16AlphaRoundTrip(t *testing.T) {
 						encodeRGB555(wantSrc.R, wantSrc.G, wantSrc.B, wantSrc.A),
 						true,
 					)
+
 					if actual := got.NRGBAAt(x, y); actual != want {
 						t.Fatalf("pixel (%d,%d) = %+v, want %+v", x, y, actual, want)
 					}
@@ -836,6 +929,7 @@ func TestDecode_TrueColor15IgnoresHighBitForAlpha(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Decode: %v", err)
 	}
+
 	if got := decoded.(*image.NRGBA).NRGBAAt(0, 0); got != (color.NRGBA{B: 255, A: 255}) {
 		t.Fatalf("pixel = %+v, want opaque blue", got)
 	}
@@ -847,6 +941,7 @@ func TestEncodeDecodeRoundTrip(t *testing.T) {
 	img.SetNRGBA(1, 1, color.NRGBA{R: 255, G: 128, B: 64, A: 255})
 
 	var buf bytes.Buffer
+
 	if err := Encode(&buf, img); err != nil {
 		t.Fatalf("Encode: %v", err)
 	}
@@ -863,6 +958,7 @@ func TestEncodeDecodeRoundTrip(t *testing.T) {
 	// Compare center pixel
 	r0 := img.NRGBAAt(1, 1)
 	r1 := dec.(*image.NRGBA).NRGBAAt(1, 1)
+
 	if r0 != r1 {
 		t.Errorf("pixel (1,1): got %+v, want %+v", r1, r0)
 	}
@@ -873,6 +969,7 @@ func TestEncodeGrayRoundTrip(t *testing.T) {
 	img.SetGray(2, 2, color.Gray{Y: 200})
 
 	var buf bytes.Buffer
+
 	if err := Encode(&buf, img); err != nil {
 		t.Fatalf("Encode Gray: %v", err)
 	}
@@ -886,6 +983,7 @@ func TestEncodeGrayRoundTrip(t *testing.T) {
 	if !ok {
 		t.Fatalf("expected *image.Gray, got %T", dec)
 	}
+
 	if g.GrayAt(2, 2).Y != 200 {
 		t.Errorf("pixel (2,2): got %d", g.GrayAt(2, 2).Y)
 	}
@@ -911,19 +1009,23 @@ var testdataTGA = []string{
 func imagesEqual(a, b image.Image) bool {
 	ba := a.Bounds()
 	bb := b.Bounds()
+
 	if !ba.Eq(bb) {
 		return false
 	}
+
 	for y := ba.Min.Y; y < ba.Max.Y; y++ {
 		for x := ba.Min.X; x < ba.Max.X; x++ {
 			ca, cb := a.At(x, y), b.At(x, y)
 			ra, ga, ba, aa := ca.RGBA()
 			rb, gb, bb, ab := cb.RGBA()
+
 			if ra != rb || ga != gb || ba != bb || aa != ab {
 				return false
 			}
 		}
 	}
+
 	return true
 }
 
@@ -935,24 +1037,29 @@ func TestRoundTrip_Testdata(t *testing.T) {
 		data, err := os.ReadFile(path)
 		if err != nil {
 			t.Skipf("testdata missing: %v (run: go run ./testdata/gen)", err)
+
 			return
 		}
 
 		img1, err := Decode(bytes.NewReader(data))
 		if err != nil {
 			t.Errorf("%s: first decode: %v", path, err)
+
 			continue
 		}
 
 		var buf bytes.Buffer
+
 		if err := Encode(&buf, img1); err != nil {
 			t.Errorf("%s: encode: %v", path, err)
+
 			continue
 		}
 
 		img2, err := Decode(&buf)
 		if err != nil {
 			t.Errorf("%s: second decode: %v", path, err)
+
 			continue
 		}
 
@@ -970,30 +1077,36 @@ func TestRoundTrip_Testdata_EncodeFirst(t *testing.T) {
 	first := filepath.Join(dir, "bw_32x32_8.tga")
 	if _, err := os.Stat(first); err != nil {
 		t.Skipf("testdata missing (run: go run ./testdata/gen): %v", err)
+
 		return
 	}
 
 	// Gray: encode -> decode -> compare
 	gray := image.NewGray(image.Rect(0, 0, 32, 32))
-	for i := 0; i < 32*32; i++ {
+	for i := range 32 * 32 {
 		gray.Pix[i] = byte(i % 256)
 	}
+
 	var buf bytes.Buffer
+
 	if err := Encode(&buf, gray); err != nil {
 		t.Fatalf("encode gray: %v", err)
 	}
+
 	dec, err := Decode(&buf)
 	if err != nil {
 		t.Fatalf("decode after encode gray: %v", err)
 	}
+
 	if !imagesEqual(gray, dec) {
 		t.Error("gray round-trip (encode first): pixel mismatch")
 	}
 
 	// NRGBA with alpha: encode -> decode -> compare
 	nrgba := image.NewNRGBA(image.Rect(0, 0, 32, 32))
-	for y := 0; y < 32; y++ {
-		for x := 0; x < 32; x++ {
+
+	for y := range 32 {
+		for x := range 32 {
 			nrgba.SetNRGBA(x, y, color.NRGBA{
 				R: byte(x * 8), G: byte(y * 8), B: byte((x + y) * 4), A: byte(128 + (x+y)%128),
 			})
@@ -1001,6 +1114,7 @@ func TestRoundTrip_Testdata_EncodeFirst(t *testing.T) {
 	}
 
 	buf.Reset()
+
 	if err := Encode(&buf, nrgba); err != nil {
 		t.Fatalf("encode nrgba: %v", err)
 	}
@@ -1009,6 +1123,7 @@ func TestRoundTrip_Testdata_EncodeFirst(t *testing.T) {
 	if err != nil {
 		t.Fatalf("decode after encode nrgba: %v", err)
 	}
+
 	if !imagesEqual(nrgba, dec) {
 		t.Error("nrgba round-trip (encode first): pixel mismatch")
 	}
@@ -1017,6 +1132,7 @@ func TestRoundTrip_Testdata_EncodeFirst(t *testing.T) {
 func TestWriteRLEPaletteRawAcrossRows(t *testing.T) {
 	dst := make([]byte, 32*2)
 	src := make([]byte, 17)
+
 	for i := range src {
 		src[i] = byte(i)
 	}
@@ -1025,12 +1141,13 @@ func TestWriteRLEPaletteRawAcrossRows(t *testing.T) {
 		t.Fatalf("write raw palette packet: %v", err)
 	}
 
-	for i := 0; i < 12; i++ {
+	for i := range 12 {
 		if got, want := dst[32+20+i], byte(i); got != want {
 			t.Fatalf("bottom row pixel %d: got %d, want %d", i, got, want)
 		}
 	}
-	for i := 0; i < 5; i++ {
+
+	for i := range 5 {
 		if got, want := dst[i], byte(12+i); got != want {
 			t.Fatalf("top row pixel %d: got %d, want %d", i, got, want)
 		}

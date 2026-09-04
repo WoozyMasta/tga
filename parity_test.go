@@ -27,26 +27,36 @@ func TestImageMagickParityFixtures(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
+
 			pngData, err := os.ReadFile("testdata/parity/imagemagick/" + fixture.name + ".png")
 			if err != nil {
 				t.Fatal(err)
 			}
+
 			if len(tgaData) < 18 || tgaData[2] != 2 ||
 				tgaData[16] != fixture.depth ||
 				tgaData[17]&0x0f != fixture.alpha {
-				t.Fatalf("unexpected TGA header: type=%d depth=%d alpha=%d", tgaData[2], tgaData[16], tgaData[17]&0x0f)
+				t.Fatalf(
+					"unexpected TGA header: type=%d depth=%d alpha=%d",
+					tgaData[2], tgaData[16], tgaData[17]&0x0f,
+				)
 			}
 
 			got, err := Decode(bytes.NewReader(tgaData))
 			if err != nil {
 				t.Fatalf("Decode TGA: %v", err)
 			}
+
 			want, err := png.Decode(bytes.NewReader(pngData))
 			if err != nil {
 				t.Fatalf("Decode PNG oracle: %v", err)
 			}
+
 			if !parityImagesEqual(got, want) {
-				t.Fatalf("TGA pixels differ from ImageMagick PNG oracle; got=%T bounds=%v want=%T bounds=%v", got, got.Bounds(), want, want.Bounds())
+				t.Fatalf(
+					"TGA pixels differ from ImageMagick PNG oracle; got=%T bounds=%v want=%T bounds=%v",
+					got, got.Bounds(), want, want.Bounds(),
+				)
 			}
 		})
 	}
@@ -56,6 +66,7 @@ func parityChannelDelta(a, b uint32) uint32 {
 	if a > b {
 		return a - b
 	}
+
 	return b - a
 }
 
@@ -68,6 +79,7 @@ func parityImagesEqual(a, b image.Image) bool {
 		for x := a.Bounds().Min.X; x < a.Bounds().Max.X; x++ {
 			ar, ag, ab, aa := a.At(x, y).RGBA()
 			br, bg, bb, ba := b.At(x, y).RGBA()
+
 			if parityChannelDelta(ar>>8, br>>8) > 1 ||
 				parityChannelDelta(ag>>8, bg>>8) > 1 ||
 				parityChannelDelta(ab>>8, bb>>8) > 1 ||

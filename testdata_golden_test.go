@@ -26,8 +26,8 @@ type goldenImageSpec struct {
 // makeGoldenPatternNRGBA creates deterministic pattern used by golden files.
 func makeGoldenPatternNRGBA(w, h int) *image.NRGBA {
 	img := image.NewNRGBA(image.Rect(0, 0, w, h))
-	for y := 0; y < h; y++ {
-		for x := 0; x < w; x++ {
+	for y := range h {
+		for x := range w {
 			img.SetNRGBA(x, y, color.NRGBA{
 				R: byte((x * 17) & 0xff),
 				G: byte((y * 29) & 0xff),
@@ -43,15 +43,16 @@ func makeGoldenPatternNRGBA(w, h int) *image.NRGBA {
 // makeGoldenRLEFriendlyNRGBA creates pattern with long runs.
 func makeGoldenRLEFriendlyNRGBA(w, h int) *image.NRGBA {
 	img := image.NewNRGBA(image.Rect(0, 0, w, h))
-	for y := 0; y < h; y++ {
+	for y := range h {
 		var c color.NRGBA
+
 		if y%2 == 0 {
 			c = color.NRGBA{R: 220, G: 30, B: 10, A: 255}
 		} else {
 			c = color.NRGBA{R: 30, G: 140, B: 220, A: 255}
 		}
 
-		for x := 0; x < w; x++ {
+		for x := range w {
 			img.SetNRGBA(x, y, c)
 		}
 	}
@@ -68,8 +69,9 @@ func makeGoldenPaletted(w, h int) *image.Paletted {
 		color.NRGBA{R: 250, G: 250, B: 60, A: 255},
 	}
 	img := image.NewPaletted(image.Rect(0, 0, w, h), pal)
-	for y := 0; y < h; y++ {
-		for x := 0; x < w; x++ {
+
+	for y := range h {
+		for x := range w {
 			idx := uint8((x/4 + y/4) % len(pal))
 			img.SetColorIndex(x, y, idx)
 		}
@@ -82,6 +84,7 @@ func makeGoldenPaletted(w, h int) *image.Paletted {
 func quantizeTo16Bit(src *image.NRGBA) *image.NRGBA {
 	b := src.Bounds()
 	dst := image.NewNRGBA(image.Rect(0, 0, b.Dx(), b.Dy()))
+
 	for y := b.Min.Y; y < b.Max.Y; y++ {
 		for x := b.Min.X; x < b.Max.X; x++ {
 			c := src.NRGBAAt(x, y)
@@ -98,6 +101,7 @@ func quantizeTo16Bit(src *image.NRGBA) *image.NRGBA {
 func forceOpaque(src *image.NRGBA) *image.NRGBA {
 	b := src.Bounds()
 	dst := image.NewNRGBA(image.Rect(0, 0, b.Dx(), b.Dy()))
+
 	for y := b.Min.Y; y < b.Max.Y; y++ {
 		for x := b.Min.X; x < b.Max.X; x++ {
 			c := src.NRGBAAt(x, y)
@@ -112,14 +116,18 @@ func forceOpaque(src *image.NRGBA) *image.NRGBA {
 // loadHeader reads and returns TGA header bytes.
 func loadHeader(path string) ([18]byte, []byte, error) {
 	var header [18]byte
+
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return header, nil, err
 	}
+
 	if len(data) < 18 {
 		return header, nil, ErrHeaderTooShort
 	}
+
 	copy(header[:], data[:18])
+
 	return header, data, nil
 }
 
@@ -185,9 +193,11 @@ func TestGolden_TestdataSamples(t *testing.T) {
 		if header[2] != tt.wantType {
 			t.Fatalf("%s: type=%d, want=%d", tt.path, header[2], tt.wantType)
 		}
+
 		if header[16] != tt.wantDepth {
 			t.Fatalf("%s: depth=%d, want=%d", tt.path, header[16], tt.wantDepth)
 		}
+
 		if header[7] != tt.wantCMap {
 			t.Fatalf("%s: color-map-depth=%d, want=%d", tt.path, header[7], tt.wantCMap)
 		}
@@ -196,21 +206,25 @@ func TestGolden_TestdataSamples(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s: decode: %v", tt.path, err)
 		}
+
 		if !imagesEqual(tt.expectedImg, decoded) {
 			t.Fatalf("%s: decoded pixels do not match golden expectation", tt.path)
 		}
 
 		hasFooter := false
+
 		if len(raw) >= tga2FooterSize {
 			footer := raw[len(raw)-tga2FooterSize:]
 			if string(footer[8:26]) == tga2FooterSignature {
 				hasFooter = true
 				extOff := binary.LittleEndian.Uint32(footer[0:4])
+
 				if tt.expectTGA2 && extOff == 0 {
 					t.Fatalf("%s: extension offset is zero in TGA2 footer", tt.path)
 				}
 			}
 		}
+
 		if hasFooter != tt.expectTGA2 {
 			t.Fatalf("%s: hasTGA2Footer=%v, want=%v", tt.path, hasFooter, tt.expectTGA2)
 		}

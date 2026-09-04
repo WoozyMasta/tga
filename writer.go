@@ -39,6 +39,7 @@ type EncodeOptions struct {
 }
 
 // Encode writes the image m in TGA format to w.
+//
 // Supports *image.Gray (8-bit grayscale), *image.Paletted (8-bit indexed),
 // and true-color images in 16/24/32-bit depth (default 32-bit).
 // Other image types are converted to NRGBA. Origin is top-left (descriptor bit 5 set).
@@ -49,6 +50,7 @@ func Encode(w io.Writer, m image.Image) error {
 }
 
 // EncodeWithOptions writes the image m in TGA format to w using opts.
+//
 // Supports *image.Gray (8-bit grayscale), *image.Paletted (8-bit indexed),
 // and true-color images in 16/24/32-bit depth (default 32-bit).
 // Other image types are converted to NRGBA. Origin is top-left (descriptor bit 5 set).
@@ -64,10 +66,13 @@ func EncodeWithOptions(w io.Writer, m image.Image, opts *EncodeOptions) error {
 	if err := validateMetadata(settings.Metadata); err != nil {
 		return err
 	}
+
 	meta := settings.Metadata
 
 	out := w
+
 	var cw *countingWriter
+
 	if meta != nil {
 		cw = &countingWriter{w: w}
 		out = cw
@@ -91,9 +96,9 @@ func EncodeWithOptions(w io.Writer, m image.Image, opts *EncodeOptions) error {
 	}
 
 	// Bounds check above guarantees safe conversion to uint16.
-	// #nosec G115 -- validated by range checks.
+	// #nosec G115 // validated by range checks.
 	mw16 := uint16(mw)
-	// #nosec G115 -- validated by range checks.
+	// #nosec G115 // validated by range checks.
 	mh16 := uint16(mh)
 
 	// 18-byte header: id/cmap fields then image spec.
@@ -114,21 +119,25 @@ func EncodeWithOptions(w io.Writer, m image.Image, opts *EncodeOptions) error {
 		} else {
 			header[2] = typeGrayscale
 		}
+
 		header[16] = 8
 
 		alphaBits, err := resolveDescriptorAlphaBits(8)
 		if err != nil {
 			return err
 		}
+
 		meta, err = prepareMetadataForEncoding(meta, alphaBits)
 		if err != nil {
 			return err
 		}
+
 		header[17] = buildImageDescriptor(settings.OriginBottom, alphaBits)
 
 		if _, err := out.Write(header[:]); err != nil {
 			return err
 		}
+
 		if err := writeImageID(out, settings.ImageID); err != nil {
 			return err
 		}
@@ -143,7 +152,12 @@ func EncodeWithOptions(w io.Writer, m image.Image, opts *EncodeOptions) error {
 			}
 		}
 
-		return writeTGA2TailIfNeeded(cw, meta, postageStampFormat{depth: 8, grayscale: true, imageHeight: mh}, settings.OriginBottom)
+		return writeTGA2TailIfNeeded(
+			cw,
+			meta,
+			postageStampFormat{depth: 8, grayscale: true, imageHeight: mh},
+			settings.OriginBottom,
+		)
 
 	case *image.Paletted:
 		cMapDepth, err := resolveColorMapDepth(settings.ColorMapDepth, src.Palette)
@@ -156,36 +170,44 @@ func EncodeWithOptions(w io.Writer, m image.Image, opts *EncodeOptions) error {
 		} else {
 			header[2] = typePaletted
 		}
+
 		header[1] = 1
+
 		if len(src.Palette) == 0 || len(src.Palette) > 256 {
 			return ErrFormat
 		}
 
 		binary.LittleEndian.PutUint16(header[3:5], 0)
+
 		// len(src.Palette) is checked above.
-		// #nosec G115 -- validated by range checks.
+		// #nosec G115 // validated by range checks.
 		palLen := uint16(len(src.Palette))
 		binary.LittleEndian.PutUint16(header[5:7], palLen)
+
 		if cMapDepth == 24 {
 			header[7] = 24
 		} else {
 			header[7] = 32
 		}
+
 		header[16] = 8
 
 		alphaBits, err := resolveDescriptorAlphaBits(cMapDepth)
 		if err != nil {
 			return err
 		}
+
 		meta, err = prepareMetadataForEncoding(meta, alphaBits)
 		if err != nil {
 			return err
 		}
+
 		header[17] = buildImageDescriptor(settings.OriginBottom, alphaBits)
 
 		if _, err := out.Write(header[:]); err != nil {
 			return err
 		}
+
 		if err := writeImageID(out, settings.ImageID); err != nil {
 			return err
 		}
@@ -204,7 +226,12 @@ func EncodeWithOptions(w io.Writer, m image.Image, opts *EncodeOptions) error {
 			}
 		}
 
-		return writeTGA2TailIfNeeded(cw, meta, postageStampFormat{depth: 8, palette: src.Palette, imageHeight: mh}, settings.OriginBottom)
+		return writeTGA2TailIfNeeded(
+			cw,
+			meta,
+			postageStampFormat{depth: 8, palette: src.Palette, imageHeight: mh},
+			settings.OriginBottom,
+		)
 
 	case *image.RGBA:
 		trueColorDepth, err := resolveTrueColorDepth(settings.PixelDepth)
@@ -217,11 +244,14 @@ func EncodeWithOptions(w io.Writer, m image.Image, opts *EncodeOptions) error {
 		} else {
 			header[2] = typeTrueColor
 		}
+
 		switch trueColorDepth {
 		case 16:
 			header[16] = 16
+
 		case 24:
 			header[16] = 24
+
 		default:
 			header[16] = 32
 		}
@@ -230,23 +260,32 @@ func EncodeWithOptions(w io.Writer, m image.Image, opts *EncodeOptions) error {
 		if err != nil {
 			return err
 		}
+
 		meta, err = prepareMetadataForEncoding(meta, alphaBits)
 		if err != nil {
 			return err
 		}
+
 		header[17] = buildImageDescriptor(settings.OriginBottom, alphaBits)
 
 		if _, err := out.Write(header[:]); err != nil {
 			return err
 		}
+
 		if err := writeImageID(out, settings.ImageID); err != nil {
 			return err
 		}
+
 		if err := encodeImageRows(out, src, b, trueColorDepth, settings.OriginBottom, settings.RLE); err != nil {
 			return err
 		}
 
-		return writeTGA2TailIfNeeded(cw, meta, postageStampFormat{depth: trueColorDepth, imageHeight: mh}, settings.OriginBottom)
+		return writeTGA2TailIfNeeded(
+			cw,
+			meta,
+			postageStampFormat{depth: trueColorDepth, imageHeight: mh},
+			settings.OriginBottom,
+		)
 
 	case *image.NRGBA:
 		trueColorDepth, err := resolveTrueColorDepth(settings.PixelDepth)
@@ -263,8 +302,10 @@ func EncodeWithOptions(w io.Writer, m image.Image, opts *EncodeOptions) error {
 		switch trueColorDepth {
 		case 16:
 			header[16] = 16
+
 		case 24:
 			header[16] = 24
+
 		default:
 			header[16] = 32
 		}
@@ -273,15 +314,18 @@ func EncodeWithOptions(w io.Writer, m image.Image, opts *EncodeOptions) error {
 		if err != nil {
 			return err
 		}
+
 		meta, err = prepareMetadataForEncoding(meta, alphaBits)
 		if err != nil {
 			return err
 		}
+
 		header[17] = buildImageDescriptor(settings.OriginBottom, alphaBits)
 
 		if _, err := out.Write(header[:]); err != nil {
 			return err
 		}
+
 		if err := writeImageID(out, settings.ImageID); err != nil {
 			return err
 		}
@@ -296,7 +340,12 @@ func EncodeWithOptions(w io.Writer, m image.Image, opts *EncodeOptions) error {
 			}
 		}
 
-		return writeTGA2TailIfNeeded(cw, meta, postageStampFormat{depth: trueColorDepth, imageHeight: mh}, settings.OriginBottom)
+		return writeTGA2TailIfNeeded(
+			cw,
+			meta,
+			postageStampFormat{depth: trueColorDepth, imageHeight: mh},
+			settings.OriginBottom,
+		)
 
 	default:
 		trueColorDepth, err := resolveTrueColorDepth(settings.PixelDepth)
@@ -313,8 +362,10 @@ func EncodeWithOptions(w io.Writer, m image.Image, opts *EncodeOptions) error {
 		switch trueColorDepth {
 		case 16:
 			header[16] = 16
+
 		case 24:
 			header[16] = 24
+
 		default:
 			header[16] = 32
 		}
@@ -323,15 +374,18 @@ func EncodeWithOptions(w io.Writer, m image.Image, opts *EncodeOptions) error {
 		if err != nil {
 			return err
 		}
+
 		meta, err = prepareMetadataForEncoding(meta, alphaBits)
 		if err != nil {
 			return err
 		}
+
 		header[17] = buildImageDescriptor(settings.OriginBottom, alphaBits)
 
 		if _, err := out.Write(header[:]); err != nil {
 			return err
 		}
+
 		if err := writeImageID(out, settings.ImageID); err != nil {
 			return err
 		}
@@ -340,17 +394,24 @@ func EncodeWithOptions(w io.Writer, m image.Image, opts *EncodeOptions) error {
 			return err
 		}
 
-		return writeTGA2TailIfNeeded(cw, meta, postageStampFormat{depth: trueColorDepth, imageHeight: mh}, settings.OriginBottom)
+		return writeTGA2TailIfNeeded(
+			cw,
+			meta,
+			postageStampFormat{depth: trueColorDepth, imageHeight: mh},
+			settings.OriginBottom,
+		)
 	}
 }
 
 // encodeImageRows converts generic image sources one row at a time before packing.
 func encodeImageRows(w io.Writer, src image.Image, b image.Rectangle, depth int, originBottom, rle bool) error {
 	width := b.Dx()
+
 	bytesPerPixel, err := trueColorBytesPerPixel(depth)
 	if err != nil {
 		return err
 	}
+
 	rowPixelsSize := width * 4
 	rowSize := width * bytesPerPixel
 	rowStorage := make([]byte, rowPixelsSize+rowSize+1+128*bytesPerPixel)
@@ -363,11 +424,13 @@ func encodeImageRows(w io.Writer, src image.Image, b image.Rectangle, depth int,
 		if originBottom {
 			y = b.Max.Y - 1 - rowIndex
 		}
+
 		if rgba, ok := src.(*image.RGBA); ok {
 			fillRGBARow(rowPixels, rgba, b.Min.X, y)
 		} else {
 			fillNRGBARow(rowPixels, src, b.Min.X, y)
 		}
+
 		packNRGBARow(rowPacked, rowPixels, depth)
 
 		if rle {
@@ -389,6 +452,7 @@ func fillNRGBARow(dst []byte, src image.Image, x, y int) {
 		r, g, b, a := src.At(x+i/4, y).RGBA()
 		if a == 0 {
 			dst[i+0], dst[i+1], dst[i+2], dst[i+3] = 0, 0, 0, 0
+
 			continue
 		}
 
@@ -398,7 +462,7 @@ func fillNRGBARow(dst []byte, src image.Image, x, y int) {
 			b = (b * 0xffff) / a
 		}
 
-		// #nosec G115 -- RGBA components are bounded to 16 bits before shifting.
+		// #nosec G115 // RGBA components are bounded to 16 bits before shifting.
 		dst[i+0], dst[i+1], dst[i+2], dst[i+3] = uint8(r>>8), uint8(g>>8), uint8(b>>8), uint8(a>>8)
 	}
 }
@@ -408,19 +472,21 @@ func fillNRGBARow(dst []byte, src image.Image, x, y int) {
 func fillRGBARow(dst []byte, src *image.RGBA, x, y int) {
 	offset := (y-src.Rect.Min.Y)*src.Stride + (x-src.Rect.Min.X)*4
 	row := src.Pix[offset : offset+len(dst)]
+
 	for i := 0; i < len(dst); i += 4 {
 		r, g, b, a := row[i+0], row[i+1], row[i+2], row[i+3]
 		if a == 0 {
 			dst[i+0], dst[i+1], dst[i+2], dst[i+3] = 0, 0, 0, 0
+
 			continue
 		}
 
 		if a != 0xff {
-			// #nosec G115 -- the division result is shifted into the byte range.
+			// #nosec G115 // the division result is shifted into the byte range.
 			r = uint8((uint32(r) * 0xffff / uint32(a)) >> 8)
-			// #nosec G115 -- the division result is shifted into the byte range.
+			// #nosec G115 // the division result is shifted into the byte range.
 			g = uint8((uint32(g) * 0xffff / uint32(a)) >> 8)
-			// #nosec G115 -- the division result is shifted into the byte range.
+			// #nosec G115 // the division result is shifted into the byte range.
 			b = uint8((uint32(b) * 0xffff / uint32(a)) >> 8)
 		}
 
@@ -455,52 +521,67 @@ func validateMetadata(meta *TGA2Metadata) error {
 	if err := validateMetadataText("author", meta.Author, 40); err != nil {
 		return err
 	}
+
 	if len(meta.Comments) > 4 {
 		return metadataError("comments", "more than four lines")
 	}
+
 	for i, comment := range meta.Comments {
 		if err := validateMetadataText(fmt.Sprintf("comments[%d]", i), comment, 80); err != nil {
 			return err
 		}
 	}
+
 	if err := validateMetadataText("job_name", meta.JobName, 40); err != nil {
 		return err
 	}
+
 	if err := validateMetadataText("software_id", meta.SoftwareID, 40); err != nil {
 		return err
 	}
+
 	if meta.AttributesType > 4 {
 		return metadataError("attributes_type", "must be between 0 and 4")
 	}
+
 	if err := validateMetadataTimestamp(meta.Timestamp); err != nil {
 		return err
 	}
+
 	if err := validateMetadataDuration(meta.JobDuration); err != nil {
 		return err
 	}
+
 	if err := validateMetadataGamma(meta); err != nil {
 		return err
 	}
+
 	if uint64(len(meta.DeveloperArea)) > math.MaxUint32 {
 		return metadataError("developer_area", "is too large")
 	}
+
 	if len(meta.DeveloperFields) > math.MaxUint16 {
 		return metadataError("developer_fields", "more than 65535 fields")
 	}
+
 	if len(meta.DeveloperFields) > 0 && len(meta.DeveloperArea) > 0 {
 		return metadataError("developer_fields", "cannot be combined with developer_area")
 	}
+
 	for i, field := range meta.DeveloperFields {
 		if uint64(len(field.Data)) > math.MaxUint32 {
 			return metadataError(fmt.Sprintf("developer_fields[%d]", i), "is too large")
 		}
 	}
+
 	if len(meta.ColorCorrectionTable) != 0 && len(meta.ColorCorrectionTable) != tga2ColorCorrectionEntries {
 		return metadataError("color_correction_table", "must contain 256 entries")
 	}
+
 	if uint64(len(meta.ScanLineTable)) > math.MaxUint32/4 {
 		return metadataError("scan_line_table", "is too large")
 	}
+
 	if thumbnail := meta.Thumbnail; thumbnail != nil {
 		bounds := thumbnail.Bounds()
 		if bounds.Dx() <= 0 || bounds.Dy() <= 0 || bounds.Dx() > math.MaxUint8 || bounds.Dy() > math.MaxUint8 {
@@ -522,12 +603,14 @@ func prepareMetadataForEncoding(meta *TGA2Metadata, alphaBits uint8) (*TGA2Metad
 		if meta.AttributesType >= 2 {
 			return nil, metadataError("attributes_type", "requires encoded alpha bits")
 		}
+
 		return &prepared, nil
 	}
 
 	if meta.AttributesType == 0 {
 		prepared.AttributesType = 3
 	}
+
 	if prepared.AttributesType < 2 || prepared.AttributesType > 3 {
 		return nil, metadataError("attributes_type", "must describe straight alpha")
 	}
@@ -545,6 +628,7 @@ func validateMetadataText(field, value string, maxBytes int) error {
 	if strings.IndexByte(value, 0) >= 0 {
 		return metadataError(field, "contains NUL")
 	}
+
 	if len(value) > maxBytes {
 		return metadataError(field, "is too long")
 	}
@@ -570,6 +654,7 @@ func validateMetadataDuration(duration time.Duration) error {
 	if duration < 0 || duration%time.Second != 0 {
 		return metadataError("job_duration", "must be a non-negative whole second")
 	}
+
 	hours := duration / time.Hour
 	if hours > math.MaxUint16 {
 		return metadataError("job_duration", "hours exceed the TGA field range")
@@ -585,6 +670,7 @@ func validateMetadataGamma(meta *TGA2Metadata) error {
 		if meta.GammaNumerator == 0 || meta.GammaDenominator == 0 {
 			return metadataError("gamma_ratio", "numerator and denominator must both be set")
 		}
+
 		if meta.Gamma != 0 {
 			return metadataError("gamma", "cannot be combined with an explicit ratio")
 		}
@@ -599,6 +685,7 @@ func validateMetadataGamma(meta *TGA2Metadata) error {
 	if meta.Gamma < 0 || math.IsNaN(meta.Gamma) || math.IsInf(meta.Gamma, 0) {
 		return metadataError("gamma", "must be finite and positive")
 	}
+
 	if rounded := math.Round(meta.Gamma * 1000); rounded <= 0 || rounded > math.MaxUint16 {
 		return metadataError("gamma", "cannot be represented as a uint16 ratio")
 	}
@@ -613,6 +700,7 @@ func writeImageID(w io.Writer, imageID []byte) error {
 	}
 
 	_, err := w.Write(imageID)
+
 	return err
 }
 
@@ -631,10 +719,13 @@ func descriptorAlphaBitsByDepth(depth int) (uint8, bool) {
 	switch depth {
 	case 8, 24:
 		return 0, true
+
 	case 16:
 		return 1, true
+
 	case 32:
 		return 8, true
+
 	default:
 		return 0, false
 	}
@@ -659,6 +750,7 @@ func resolveTrueColorDepth(pixelDepth int) (int, error) {
 	switch pixelDepth {
 	case 16, 24, 32:
 		return pixelDepth, nil
+
 	default:
 		return 0, ErrUnsupported
 	}
@@ -682,6 +774,7 @@ func resolveColorMapDepth(cMapDepth int, pal color.Palette) (int, error) {
 	switch cMapDepth {
 	case 24, 32:
 		return cMapDepth, nil
+
 	default:
 		return 0, ErrUnsupported
 	}
@@ -717,6 +810,7 @@ func encodeGrayRLE(w io.Writer, m *image.Gray, b image.Rectangle, originBottom b
 
 		srcOffset := (y-m.Rect.Min.Y)*m.Stride + (b.Min.X - m.Rect.Min.X)
 		rowData := m.Pix[srcOffset : srcOffset+width]
+
 		if err := encodeRLEPackets1WithScratch(w, rowData, packet); err != nil {
 			return err
 		}
@@ -730,10 +824,13 @@ func trueColorBytesPerPixel(depth int) (int, error) {
 	switch depth {
 	case 16:
 		return 2, nil
+
 	case 24:
 		return 3, nil
+
 	case 32:
 		return 4, nil
+
 	default:
 		return 0, ErrUnsupported
 	}
@@ -765,6 +862,7 @@ func packNRGBARow(dst, src []byte, depth int) {
 // the RLE path shares packNRGBARow instead.
 func encodeNRGBA(w io.Writer, m *image.NRGBA, b image.Rectangle, depth int, originBottom bool) error {
 	width := b.Dx()
+
 	switch depth {
 	case 32:
 		row := make([]byte, width*4)
@@ -812,6 +910,7 @@ func encodeNRGBA(w io.Writer, m *image.NRGBA, b image.Rectangle, depth int, orig
 			i0 := (y-m.Rect.Min.Y)*m.Stride + (b.Min.X-m.Rect.Min.X)*4
 			src := m.Pix[i0 : i0+width*4]
 			di := 0
+
 			for si := 0; si < len(src); si += 4 {
 				v := encodeRGB555(
 					src[si+0],
@@ -820,6 +919,7 @@ func encodeNRGBA(w io.Writer, m *image.NRGBA, b image.Rectangle, depth int, orig
 					src[si+3],
 				)
 				binary.LittleEndian.PutUint16(row[di:di+2], v)
+
 				di += 2
 			}
 
@@ -836,8 +936,9 @@ func encodeNRGBA(w io.Writer, m *image.NRGBA, b image.Rectangle, depth int, orig
 }
 
 // encodeNRGBARLE writes true-color pixel data using TGA RLE packets.
-// Rows are packed and RLE-encoded one at a time, so packets never cross scan
-// lines (TGA 2.0 friendly) and no whole-image scratch buffer is allocated.
+// Rows are packed and RLE-encoded one at a time,
+// so packets never cross scan lines (TGA 2.0 friendly)
+// and no whole-image scratch buffer is allocated.
 func encodeNRGBARLE(w io.Writer, m *image.NRGBA, b image.Rectangle, depth int, originBottom bool) error {
 	bytesPerPixel, err := trueColorBytesPerPixel(depth)
 	if err != nil {
@@ -878,6 +979,7 @@ func encodePaletted(w io.Writer, m *image.Paletted, b image.Rectangle, originBot
 
 		i0 := (y-m.Rect.Min.Y)*m.Stride + (b.Min.X - m.Rect.Min.X)
 		rowData := m.Pix[i0 : i0+width]
+
 		if _, err := w.Write(rowData); err != nil {
 			return err
 		}
@@ -899,6 +1001,7 @@ func encodePalettedRLE(w io.Writer, m *image.Paletted, b image.Rectangle, origin
 
 		i0 := (y-m.Rect.Min.Y)*m.Stride + (b.Min.X - m.Rect.Min.X)
 		rowData := m.Pix[i0 : i0+width]
+
 		if err := encodeRLEPackets1WithScratch(w, rowData, packet); err != nil {
 			return err
 		}
@@ -912,6 +1015,7 @@ func writePalette(w io.Writer, pal color.Palette, depth int) error {
 	entryBytes := depth / 8
 	paletteData := make([]byte, len(pal)*entryBytes)
 	offset := 0
+
 	for _, c := range pal {
 		converted := color.NRGBAModel.Convert(c).(color.NRGBA)
 		r := converted.R
@@ -934,10 +1038,12 @@ func writePalette(w io.Writer, pal color.Palette, depth int) error {
 		default:
 			return ErrUnsupported
 		}
+
 		offset += entryBytes
 	}
 
 	_, err := w.Write(paletteData)
+
 	return err
 }
 
@@ -947,6 +1053,7 @@ func encodeRGB555(r, g, b, a uint8) uint16 {
 	g5 := uint16(g >> 3)
 	b5 := uint16(b >> 3)
 	alphaBit := uint16(0)
+
 	if a >= 128 {
 		alphaBit = 1 << 15
 	}
@@ -975,11 +1082,13 @@ func encodeRLEPackets(w io.Writer, packed []byte, bytesPerPixel int, packet []by
 			start := i * bytesPerPixel
 			packet[0] = packetHeader
 			copy(packet[1:1+bytesPerPixel], packed[start:start+bytesPerPixel])
+
 			if _, err := w.Write(packet[:1+bytesPerPixel]); err != nil {
 				return err
 			}
 
 			i += runLen
+
 			continue
 		}
 
@@ -1008,6 +1117,7 @@ func encodeRLEPackets(w io.Writer, packed []byte, bytesPerPixel int, packet []by
 		end := start + rawLen*bytesPerPixel
 		packet[0] = packetHeader
 		copy(packet[1:], packed[start:end])
+
 		if _, err := w.Write(packet[:1+rawLen*bytesPerPixel]); err != nil {
 			return err
 		}
@@ -1024,6 +1134,7 @@ func encodeRLEPackets1WithScratch(w io.Writer, packed, packet []byte) error {
 	for i < totalPixels {
 		runLen := 1
 		pv := packed[i]
+
 		for runLen < 128 && i+runLen < totalPixels && packed[i+runLen] == pv {
 			runLen++
 		}
@@ -1036,11 +1147,13 @@ func encodeRLEPackets1WithScratch(w io.Writer, packed, packet []byte) error {
 
 			packet[0] = packetHeader
 			packet[1] = pv
+
 			if _, err := w.Write(packet[:2]); err != nil {
 				return err
 			}
 
 			i += runLen
+
 			continue
 		}
 
@@ -1051,9 +1164,11 @@ func encodeRLEPackets1WithScratch(w io.Writer, packed, packet []byte) error {
 		for rawLen < 128 && i < totalPixels {
 			runLen = 1
 			pv = packed[i]
+
 			for runLen < 128 && i+runLen < totalPixels && packed[i+runLen] == pv {
 				runLen++
 			}
+
 			if runLen > 1 {
 				break
 			}
@@ -1069,6 +1184,7 @@ func encodeRLEPackets1WithScratch(w io.Writer, packed, packet []byte) error {
 
 		packet[0] = packetHeader
 		copy(packet[1:], packed[rawStart:rawStart+rawLen])
+
 		if _, err := w.Write(packet[:1+rawLen]); err != nil {
 			return err
 		}
@@ -1084,6 +1200,7 @@ func findRunLength(packed []byte, bytesPerPixel int, start, totalPixels int) int
 		if !pixelsEqualAt(packed, bytesPerPixel, start, start+runLen) {
 			break
 		}
+
 		runLen++
 	}
 
@@ -1132,7 +1249,7 @@ func makePacketHeader(count int, rle bool) (byte, error) {
 	}
 
 	// count range check above guarantees safe conversion.
-	// #nosec G115 -- validated by range checks.
+	// #nosec G115 // validated by range checks.
 	header := byte(count - 1)
 	if rle {
 		header |= 0x80

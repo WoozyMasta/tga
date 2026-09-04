@@ -42,6 +42,7 @@ func TestEncodeWithOptions_TGA2MetadataWritesFooterAndAreas(t *testing.T) {
 	}
 
 	var buf bytes.Buffer
+
 	err := EncodeWithOptions(&buf, img, &EncodeOptions{
 		ImageID:  []byte("image-id"),
 		Metadata: meta,
@@ -62,15 +63,18 @@ func TestEncodeWithOptions_TGA2MetadataWritesFooterAndAreas(t *testing.T) {
 
 	extOffset := binary.LittleEndian.Uint32(footer[0:4])
 	devOffset := binary.LittleEndian.Uint32(footer[4:8])
+
 	if extOffset == 0 {
 		t.Fatal("extension offset is zero")
 	}
+
 	if devOffset == 0 {
 		t.Fatal("developer offset is zero")
 	}
 
 	extStart := int(extOffset)
 	extEnd := extStart + tga2ExtensionSize
+
 	if extStart < 0 || extEnd > len(data) {
 		t.Fatalf("extension area offset out of range")
 	}
@@ -79,6 +83,7 @@ func TestEncodeWithOptions_TGA2MetadataWritesFooterAndAreas(t *testing.T) {
 	if got := binary.LittleEndian.Uint16(ext[0:2]); got != tga2ExtensionSize {
 		t.Fatalf("extension size=%d, want=%d", got, tga2ExtensionSize)
 	}
+
 	if !strings.HasPrefix(string(ext[tga2OffAuthor:tga2OffAuthor+41]), "Woozy") {
 		t.Fatalf("author field mismatch")
 	}
@@ -89,15 +94,18 @@ func TestEncodeWithOptions_TGA2MetadataWritesFooterAndAreas(t *testing.T) {
 	hour := binary.LittleEndian.Uint16(ext[tga2OffTimestamp+6 : tga2OffTimestamp+8])
 	minute := binary.LittleEndian.Uint16(ext[tga2OffTimestamp+8 : tga2OffTimestamp+10])
 	sec := binary.LittleEndian.Uint16(ext[tga2OffTimestamp+10 : tga2OffTimestamp+12])
+
 	if mon != 3 || day != 16 || year != 2026 || hour != 14 || minute != 5 || sec != 9 {
 		t.Fatalf("timestamp fields mismatch")
 	}
 
 	gammaNum := binary.LittleEndian.Uint16(ext[tga2OffGammaNum : tga2OffGammaNum+2])
 	gammaDen := binary.LittleEndian.Uint16(ext[tga2OffGammaDen : tga2OffGammaDen+2])
+
 	if gammaNum == 0 || gammaDen == 0 {
 		t.Fatalf("gamma was not written")
 	}
+
 	if ext[tga2OffAttrType] != 3 {
 		t.Fatalf("attributes type mismatch: %d", ext[tga2OffAttrType])
 	}
@@ -127,6 +135,7 @@ func TestEncodeWithOptions_TGA2MetadataWritesFooterAndAreas(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Decode with metadata tail: %v", err)
 	}
+
 	if !imagesEqual(img, decoded) {
 		t.Fatalf("decoded image mismatch with metadata tail")
 	}
@@ -135,27 +144,38 @@ func TestEncodeWithOptions_TGA2MetadataWritesFooterAndAreas(t *testing.T) {
 	if err != nil {
 		t.Fatalf("DecodeWithMetadata: %v", err)
 	}
+
 	if !imagesEqual(img, decoded) {
 		t.Fatalf("metadata decoded image mismatch")
 	}
+
 	if !bytes.Equal(info.ImageID, []byte("image-id")) || !info.HasFooter || info.Metadata == nil {
 		t.Fatalf("metadata info missing: %+v", info)
 	}
+
 	got := info.Metadata
-	if got.Author != meta.Author || got.JobName != meta.JobName || got.SoftwareID != meta.SoftwareID ||
-		got.SoftwareVersion != meta.SoftwareVersion || got.SoftwareVersionLetter != meta.SoftwareVersionLetter ||
-		got.AttributesType != meta.AttributesType || len(got.Comments) != len(meta.Comments) {
+	if got.Author != meta.Author ||
+		got.JobName != meta.JobName ||
+		got.SoftwareID != meta.SoftwareID ||
+		got.SoftwareVersion != meta.SoftwareVersion ||
+		got.SoftwareVersionLetter != meta.SoftwareVersionLetter ||
+		got.AttributesType != meta.AttributesType ||
+		len(got.Comments) != len(meta.Comments) {
 		t.Fatalf("metadata fields mismatch: got=%+v want=%+v", got, meta)
 	}
+
 	if !got.Timestamp.Equal(meta.Timestamp) || got.JobDuration != meta.JobDuration || got.Gamma != meta.Gamma {
 		t.Fatalf("metadata numeric fields mismatch: got=%+v want=%+v", got, meta)
 	}
+
 	if !imagesEqual(meta.Thumbnail, got.Thumbnail) {
 		t.Fatalf("thumbnail mismatch")
 	}
+
 	if !bytes.Equal(info.DeveloperArea, dev) {
 		t.Fatalf("developer area mismatch: got=%x want=%x", info.DeveloperArea, dev)
 	}
+
 	if len(info.DeveloperFields) != 1 || info.DeveloperFields[0].Tag != 0 ||
 		!bytes.Equal(info.DeveloperFields[0].Data, dev) {
 		t.Fatalf("developer fields mismatch: %+v", info.DeveloperFields)
@@ -170,6 +190,7 @@ func TestEncodeWithOptions_TGA2DeveloperDirectory(t *testing.T) {
 	}}
 
 	var buf bytes.Buffer
+
 	if err := EncodeWithOptions(&buf, img, &EncodeOptions{Metadata: meta}); err != nil {
 		t.Fatalf("EncodeWithOptions: %v", err)
 	}
@@ -178,8 +199,12 @@ func TestEncodeWithOptions_TGA2DeveloperDirectory(t *testing.T) {
 	if err != nil {
 		t.Fatalf("DecodeWithMetadata: %v", err)
 	}
+
 	if !reflect.DeepEqual(info.DeveloperFields, meta.DeveloperFields) {
-		t.Fatalf("developer fields mismatch: got=%+v want=%+v", info.DeveloperFields, meta.DeveloperFields)
+		t.Fatalf(
+			"developer fields mismatch: got=%+v want=%+v",
+			info.DeveloperFields, meta.DeveloperFields,
+		)
 	}
 }
 
@@ -237,14 +262,18 @@ func TestEncodeWithOptions_TGA2ThumbnailUsesImageFormat(t *testing.T) {
 			thumb := test.meta
 			if test.name == "gray8" {
 				thumb.(*image.Gray).SetGray(0, 0, color.Gray{Y: 0x34})
+
 				test.want[0] = 0x34
 			}
+
 			test.opts.Metadata = &TGA2Metadata{Thumbnail: thumb}
 
 			var buf bytes.Buffer
+
 			if err := EncodeWithOptions(&buf, test.img, &test.opts); err != nil {
 				t.Fatalf("EncodeWithOptions: %v", err)
 			}
+
 			data := buf.Bytes()
 			footer := len(data) - tga2FooterSize
 			extOffset := int(binary.LittleEndian.Uint32(data[footer : footer+4]))
@@ -252,6 +281,7 @@ func TestEncodeWithOptions_TGA2ThumbnailUsesImageFormat(t *testing.T) {
 				data[extOffset+tga2OffPostageStamp : extOffset+tga2OffPostageStamp+4],
 			))
 			got := data[postageOffset+2 : postageOffset+2+len(test.want)]
+
 			if !bytes.Equal(got, test.want) {
 				t.Fatalf("thumbnail bytes=%x, want=%x", got, test.want)
 			}
@@ -261,7 +291,9 @@ func TestEncodeWithOptions_TGA2ThumbnailUsesImageFormat(t *testing.T) {
 
 func TestDecodeWithMetadata_RejectsInvalidDeveloperDirectory(t *testing.T) {
 	img := image.NewNRGBA(image.Rect(0, 0, 1, 1))
+
 	var buf bytes.Buffer
+
 	if err := EncodeWithOptions(&buf, img, &EncodeOptions{
 		Metadata: &TGA2Metadata{DeveloperFields: []DeveloperField{{Tag: 1, Data: []byte{1}}}},
 	}); err != nil {
@@ -273,14 +305,17 @@ func TestDecodeWithMetadata_RejectsInvalidDeveloperDirectory(t *testing.T) {
 	devOffset := binary.LittleEndian.Uint32(data[footer+4 : footer+8])
 	entryOffset := int(devOffset) + 2
 	binary.LittleEndian.PutUint32(data[entryOffset+2:entryOffset+6], uint32(len(data)))
-	if _, _, err := DecodeWithMetadata(bytes.NewReader(data)); err != ErrFormat {
+
+	if _, _, err := DecodeWithMetadata(bytes.NewReader(data)); !errors.Is(err, ErrFormat) {
 		t.Fatalf("invalid developer field offset error=%v, want=%v", err, ErrFormat)
 	}
 }
 
 func TestDecodeWithMetadata_AllowsDeveloperDirectoryBeforeExtension(t *testing.T) {
 	img := image.NewNRGBA(image.Rect(0, 0, 1, 1))
+
 	var buf bytes.Buffer
+
 	if err := EncodeWithOptions(&buf, img, &EncodeOptions{
 		Metadata: &TGA2Metadata{DeveloperFields: []DeveloperField{{Tag: 7, Data: []byte{1, 2, 3}}}},
 	}); err != nil {
@@ -312,6 +347,7 @@ func TestDecodeWithMetadata_AllowsDeveloperDirectoryBeforeExtension(t *testing.T
 		rearranged[newDevOffset+4:newDevOffset+8],
 		uint32(newFieldOffset),
 	)
+
 	newFooterStart := len(rearranged) - tga2FooterSize
 	binary.LittleEndian.PutUint32(rearranged[newFooterStart:newFooterStart+4], uint32(newExtOffset))
 	binary.LittleEndian.PutUint32(rearranged[newFooterStart+4:newFooterStart+8], uint32(newDevOffset))
@@ -320,6 +356,7 @@ func TestDecodeWithMetadata_AllowsDeveloperDirectoryBeforeExtension(t *testing.T
 	if err != nil {
 		t.Fatalf("DecodeWithMetadata: %v", err)
 	}
+
 	if len(info.DeveloperFields) != 1 || info.DeveloperFields[0].Tag != 7 ||
 		!bytes.Equal(info.DeveloperFields[0].Data, []byte{1, 2, 3}) {
 		t.Fatalf("developer fields mismatch: %+v", info.DeveloperFields)
@@ -329,7 +366,9 @@ func TestDecodeWithMetadata_AllowsDeveloperDirectoryBeforeExtension(t *testing.T
 func TestDecodeWithMetadata_PreservesInternalEmptyComments(t *testing.T) {
 	img := image.NewNRGBA(image.Rect(0, 0, 1, 1))
 	want := []string{"first", "", "third"}
+
 	var buf bytes.Buffer
+
 	if err := EncodeWithOptions(&buf, img, &EncodeOptions{
 		Metadata: &TGA2Metadata{Comments: want},
 	}); err != nil {
@@ -340,6 +379,7 @@ func TestDecodeWithMetadata_PreservesInternalEmptyComments(t *testing.T) {
 	if err != nil {
 		t.Fatalf("DecodeWithMetadata: %v", err)
 	}
+
 	if !reflect.DeepEqual(info.Metadata.Comments, want) {
 		t.Fatalf("comments=%q, want=%q", info.Metadata.Comments, want)
 	}
@@ -347,7 +387,9 @@ func TestDecodeWithMetadata_PreservesInternalEmptyComments(t *testing.T) {
 
 func TestDecodeWithMetadataOptions_MetadataLimit(t *testing.T) {
 	img := image.NewNRGBA(image.Rect(0, 0, 1, 1))
+
 	var buf bytes.Buffer
+
 	if err := EncodeWithOptions(&buf, img, &EncodeOptions{
 		Metadata: &TGA2Metadata{
 			DeveloperFields: []DeveloperField{{Tag: 1, Data: make([]byte, 32)}},
@@ -384,17 +426,21 @@ func TestEncodeWithOptions_TGA2ExtensionTables(t *testing.T) {
 	}
 
 	var buf bytes.Buffer
+
 	if err := EncodeWithOptions(&buf, img, &EncodeOptions{Metadata: want}); err != nil {
 		t.Fatalf("EncodeWithOptions: %v", err)
 	}
+
 	_, info, err := DecodeWithMetadata(bytes.NewReader(buf.Bytes()))
 	if err != nil {
 		t.Fatalf("DecodeWithMetadata: %v", err)
 	}
+
 	got := info.Metadata
 	if got.KeyColor != want.KeyColor || got.PixelAspectRatio != want.PixelAspectRatio {
 		t.Fatalf("fixed extension fields mismatch: got=%+v want=%+v", got, want)
 	}
+
 	if !reflect.DeepEqual(got.ColorCorrectionTable, want.ColorCorrectionTable) ||
 		!reflect.DeepEqual(got.ScanLineTable, want.ScanLineTable) {
 		t.Fatalf("extension tables mismatch")
@@ -408,6 +454,7 @@ func TestDecodeWithMetadata_AllowsPostageBeforeExtension(t *testing.T) {
 	thumb.SetNRGBA(1, 0, color.NRGBA{R: 40, G: 50, B: 60, A: 255})
 
 	var buf bytes.Buffer
+
 	if err := EncodeWithOptions(&buf, src, &EncodeOptions{
 		Metadata: &TGA2Metadata{Thumbnail: thumb},
 	}); err != nil {
@@ -419,6 +466,7 @@ func TestDecodeWithMetadata_AllowsPostageBeforeExtension(t *testing.T) {
 	extOffset := int(binary.LittleEndian.Uint32(original[footerStart : footerStart+4]))
 	ext := original[extOffset : extOffset+tga2ExtensionSize]
 	postageOffset := int(binary.LittleEndian.Uint32(ext[tga2OffPostageStamp : tga2OffPostageStamp+4]))
+
 	if postageOffset != extOffset+tga2ExtensionSize {
 		t.Fatalf("unexpected original postage layout: ext=%d postage=%d", extOffset, postageOffset)
 	}
@@ -438,6 +486,7 @@ func TestDecodeWithMetadata_AllowsPostageBeforeExtension(t *testing.T) {
 		rearranged[extStart+tga2OffPostageStamp:extStart+tga2OffPostageStamp+4],
 		uint32(newPostageOffset),
 	)
+
 	newFooterStart := len(rearranged) - tga2FooterSize
 	binary.LittleEndian.PutUint32(
 		rearranged[newFooterStart:newFooterStart+4],
@@ -448,9 +497,11 @@ func TestDecodeWithMetadata_AllowsPostageBeforeExtension(t *testing.T) {
 	if err != nil {
 		t.Fatalf("DecodeWithMetadata: %v", err)
 	}
+
 	if !imagesEqual(src, decoded) {
 		t.Fatalf("decoded image mismatch")
 	}
+
 	if info.Metadata == nil || !imagesEqual(thumb, info.Metadata.Thumbnail) {
 		t.Fatalf("thumbnail mismatch: metadata=%+v", info.Metadata)
 	}
@@ -458,20 +509,27 @@ func TestDecodeWithMetadata_AllowsPostageBeforeExtension(t *testing.T) {
 
 func TestDecodeWithMetadata_RejectsInvalidOffsets(t *testing.T) {
 	img := image.NewNRGBA(image.Rect(0, 0, 1, 1))
+
 	var buf bytes.Buffer
-	if err := EncodeWithOptions(&buf, img, &EncodeOptions{Metadata: &TGA2Metadata{Author: "test"}}); err != nil {
+
+	if err := EncodeWithOptions(
+		&buf, img, &EncodeOptions{Metadata: &TGA2Metadata{Author: "test"}},
+	); err != nil {
 		t.Fatalf("EncodeWithOptions: %v", err)
 	}
+
 	data := append([]byte(nil), buf.Bytes()...)
 	footer := len(data) - tga2FooterSize
 	binary.LittleEndian.PutUint32(data[footer:footer+4], uint32(len(data)))
-	if _, _, err := DecodeWithMetadata(bytes.NewReader(data)); err != ErrFormat {
+
+	if _, _, err := DecodeWithMetadata(bytes.NewReader(data)); !errors.Is(err, ErrFormat) {
 		t.Fatalf("invalid extension offset error=%v, want=%v", err, ErrFormat)
 	}
 
 	data = append([]byte(nil), buf.Bytes()...)
 	binary.LittleEndian.PutUint32(data[footer:footer+4], 1)
-	if _, _, err := DecodeWithMetadata(bytes.NewReader(data)); err != ErrFormat {
+
+	if _, _, err := DecodeWithMetadata(bytes.NewReader(data)); !errors.Is(err, ErrFormat) {
 		t.Fatalf("invalid extension size error=%v, want=%v", err, ErrFormat)
 	}
 }
@@ -486,16 +544,42 @@ func TestDecodeWithMetadata_AlphaAttributes(t *testing.T) {
 		want       color.NRGBA
 		wantType   any
 	}{
-		{name: "none", attributes: 0, want: color.NRGBA{R: 100, G: 50, B: 25, A: 255}, wantType: &image.NRGBA{}},
-		{name: "ignore", attributes: 1, want: color.NRGBA{R: 100, G: 50, B: 25, A: 255}, wantType: &image.NRGBA{}},
-		{name: "preserve", attributes: 2, want: color.NRGBA{R: 100, G: 50, B: 25, A: 128}, wantType: &image.NRGBA{}},
-		{name: "straight", attributes: 3, want: color.NRGBA{R: 100, G: 50, B: 25, A: 128}, wantType: &image.NRGBA{}},
-		{name: "premultiplied", attributes: 4, want: color.NRGBA{R: 100, G: 50, B: 25, A: 128}, wantType: &image.RGBA{}},
+		{
+			name:       "none",
+			attributes: 0,
+			want:       color.NRGBA{R: 100, G: 50, B: 25, A: 255},
+			wantType:   &image.NRGBA{},
+		},
+		{
+			name:       "ignore",
+			attributes: 1,
+			want:       color.NRGBA{R: 100, G: 50, B: 25, A: 255},
+			wantType:   &image.NRGBA{},
+		},
+		{
+			name:       "preserve",
+			attributes: 2,
+			want:       color.NRGBA{R: 100, G: 50, B: 25, A: 128},
+			wantType:   &image.NRGBA{},
+		},
+		{
+			name:       "straight",
+			attributes: 3,
+			want:       color.NRGBA{R: 100, G: 50, B: 25, A: 128},
+			wantType:   &image.NRGBA{},
+		},
+		{
+			name:       "premultiplied",
+			attributes: 4,
+			want:       color.NRGBA{R: 100, G: 50, B: 25, A: 128},
+			wantType:   &image.RGBA{},
+		},
 	}
 
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			var buf bytes.Buffer
+
 			err := EncodeWithOptions(&buf, src, &EncodeOptions{
 				Metadata: &TGA2Metadata{AttributesType: 3},
 			})
@@ -507,16 +591,20 @@ func TestDecodeWithMetadata_AlphaAttributes(t *testing.T) {
 			footer := len(data) - tga2FooterSize
 			extOffset := binary.LittleEndian.Uint32(data[footer : footer+4])
 			data[extOffset+uint32(tga2OffAttrType)] = test.attributes
+
 			decoded, _, err := DecodeWithMetadata(bytes.NewReader(data))
 			if err != nil {
 				t.Fatalf("DecodeWithMetadata: %v", err)
 			}
+
 			if reflect.TypeOf(decoded) != reflect.TypeOf(test.wantType) {
 				t.Fatalf("decoded type=%T, want=%T", decoded, test.wantType)
 			}
+
 			if test.attributes == 4 {
 				got := decoded.(*image.RGBA).RGBAAt(0, 0)
 				want := color.RGBA(test.want)
+
 				if got != want {
 					t.Fatalf("decoded pixel=%+v, want=%+v", got, want)
 				}
@@ -527,17 +615,20 @@ func TestDecodeWithMetadata_AlphaAttributes(t *testing.T) {
 	}
 
 	var buf bytes.Buffer
+
 	if err := EncodeWithOptions(&buf, src, &EncodeOptions{
 		PixelDepth: 24,
 		Metadata:   &TGA2Metadata{},
 	}); err != nil {
 		t.Fatalf("EncodeWithOptions without alpha: %v", err)
 	}
+
 	data := append([]byte(nil), buf.Bytes()...)
 	footer := len(data) - tga2FooterSize
 	extOffset := binary.LittleEndian.Uint32(data[footer : footer+4])
 	data[extOffset+uint32(tga2OffAttrType)] = 3
-	if _, _, err := DecodeWithMetadata(bytes.NewReader(data)); err != ErrFormat {
+
+	if _, _, err := DecodeWithMetadata(bytes.NewReader(data)); !errors.Is(err, ErrFormat) {
 		t.Fatalf("missing descriptor alpha error=%v, want=%v", err, ErrFormat)
 	}
 }
@@ -549,6 +640,7 @@ func TestDecodeWithMetadata_AttributesIgnorePhysicalAlphaWithoutDescriptor(t *te
 	for _, attributes := range []byte{0, 1} {
 		t.Run(fmt.Sprintf("attributes-%d", attributes), func(t *testing.T) {
 			var buf bytes.Buffer
+
 			if err := EncodeWithOptions(&buf, src, &EncodeOptions{
 				Metadata: &TGA2Metadata{AttributesType: 3},
 			}); err != nil {
@@ -565,8 +657,10 @@ func TestDecodeWithMetadata_AttributesIgnorePhysicalAlphaWithoutDescriptor(t *te
 			if err != nil {
 				t.Fatalf("DecodeWithMetadata: %v", err)
 			}
+
 			got := color.NRGBAModel.Convert(decoded.At(0, 0)).(color.NRGBA)
 			want := color.NRGBA{R: 100, G: 50, B: 25, A: 255}
+
 			if got != want {
 				t.Fatalf("decoded pixel=%+v, want=%+v", got, want)
 			}
@@ -605,13 +699,16 @@ func TestEncodeWithOptions_RejectsInvalidMetadataBeforeWriting(t *testing.T) {
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			var buf bytes.Buffer
+
 			err := EncodeWithOptions(&buf, img, &EncodeOptions{Metadata: &test.meta})
 			if err == nil {
 				t.Fatal("expected metadata validation error")
 			}
+
 			if !errors.Is(err, ErrMetadata) || !errors.Is(err, ErrFormat) {
 				t.Fatalf("error=%v, want ErrMetadata and ErrFormat", err)
 			}
+
 			if buf.Len() != 0 {
 				t.Fatalf("validation wrote %d bytes", buf.Len())
 			}
@@ -621,14 +718,17 @@ func TestEncodeWithOptions_RejectsInvalidMetadataBeforeWriting(t *testing.T) {
 
 func TestWriteTGA2Tail_RejectsOffsetOverflowBeforeWriting(t *testing.T) {
 	var buf bytes.Buffer
+
 	cw := &countingWriter{
 		w: &buf,
 		n: int64(math.MaxUint32) - int64(tga2ExtensionSize) + 1,
 	}
 	err := writeTGA2Tail(cw, &TGA2Metadata{}, postageStampFormat{depth: 32}, false)
+
 	if !errors.Is(err, ErrFormat) {
 		t.Fatalf("error=%v, want ErrFormat", err)
 	}
+
 	if buf.Len() != 0 {
 		t.Fatalf("offset validation wrote %d bytes", buf.Len())
 	}
@@ -638,6 +738,7 @@ func TestEncode_DefaultKeepsNoTGA2Footer(t *testing.T) {
 	img := image.NewNRGBA(image.Rect(0, 0, 2, 2))
 
 	var buf bytes.Buffer
+
 	if err := Encode(&buf, img); err != nil {
 		t.Fatalf("Encode: %v", err)
 	}

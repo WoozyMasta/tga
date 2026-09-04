@@ -28,11 +28,12 @@ func patternIndex(x, y int) int { return (x/16 + y/16) % len(benchPalette) }
 
 func buildNRGBA(w, h int) image.Image {
 	img := image.NewNRGBA(image.Rect(0, 0, w, h))
-	for y := 0; y < h; y++ {
-		for x := 0; x < w; x++ {
+	for y := range h {
+		for x := range w {
 			img.SetNRGBA(x, y, benchPalette[patternIndex(x, y)].(color.NRGBA))
 		}
 	}
+
 	return img
 }
 
@@ -50,6 +51,7 @@ func buildRGBA(w, h int) image.Image {
 	src := buildNRGBA(w, h).(*image.NRGBA)
 	dst := image.NewRGBA(image.Rect(0, 0, w, h))
 	copy(dst.Pix, src.Pix)
+
 	return dst
 }
 
@@ -60,15 +62,17 @@ func buildRLEPattern(w, h int, mode string) image.Image {
 		for i := range img.Pix {
 			img.Pix[i] = 255
 		}
+
 		return img
 	}
+
 	if mode == "mixed" {
 		return buildNRGBA(w, h)
 	}
 
 	img := image.NewNRGBA(image.Rect(0, 0, w, h))
-	for y := 0; y < h; y++ {
-		for x := 0; x < w; x++ {
+	for y := range h {
+		for x := range w {
 			i := (y*w + x) * 4
 			img.Pix[i+0] = byte(x*37 + y*13)
 			img.Pix[i+1] = byte(x*17 + y*29)
@@ -76,6 +80,7 @@ func buildRLEPattern(w, h int, mode string) image.Image {
 			img.Pix[i+3] = 255
 		}
 	}
+
 	return img
 }
 
@@ -85,41 +90,54 @@ func buildGray16TGA(w, h int, rle bool) []byte {
 	if rle {
 		imageType = typeRLEGrayscale
 	}
-	data := []byte{0, 0, imageType, 0, 0, 0, 0, 0, 0, 0, 0, 0, byte(w), byte(w >> 8), byte(h), byte(h >> 8), 16, 0x20}
+
+	data := []byte{
+		0, 0,
+		imageType,
+		0, 0, 0, 0, 0, 0, 0, 0, 0,
+		byte(w), byte(w >> 8), byte(h), byte(h >> 8),
+		16, 0x20,
+	}
 	pixels := make([]byte, w*h*2)
+
 	for i := 0; i < len(pixels); i += 2 {
 		pixels[i] = byte(i)
 		pixels[i+1] = byte(i >> 1)
 	}
+
 	if !rle {
 		return append(data, pixels...)
 	}
+
 	for offset := 0; offset < w*h; {
 		count := min(128, w*h-offset)
 		data = append(data, byte(count-1))
 		data = append(data, pixels[offset*2:(offset+count)*2]...)
 		offset += count
 	}
+
 	return data
 }
 
 func buildGray(w, h int) image.Image {
 	img := image.NewGray(image.Rect(0, 0, w, h))
-	for y := 0; y < h; y++ {
-		for x := 0; x < w; x++ {
+	for y := range h {
+		for x := range w {
 			img.SetGray(x, y, color.Gray{Y: uint8(patternIndex(x, y) * 80)})
 		}
 	}
+
 	return img
 }
 
 func buildPaletted(w, h int) image.Image {
 	img := image.NewPaletted(image.Rect(0, 0, w, h), benchPalette)
-	for y := 0; y < h; y++ {
-		for x := 0; x < w; x++ {
+	for y := range h {
+		for x := range w {
 			img.SetColorIndex(x, y, uint8(patternIndex(x, y)))
 		}
 	}
+
 	return img
 }
 
@@ -147,6 +165,7 @@ func rleLabel(rle bool) string {
 	if rle {
 		return "RLE"
 	}
+
 	return "Raw"
 }
 
@@ -155,18 +174,26 @@ func BenchmarkDecode(b *testing.B) {
 	for _, sz := range benchSizes {
 		for _, k := range benchKinds {
 			img := k.build(sz.w, sz.h)
+
 			for _, rle := range []bool{false, true} {
 				var buf bytes.Buffer
-				if err := EncodeWithOptions(&buf, img, &EncodeOptions{PixelDepth: k.depth, RLE: rle}); err != nil {
+
+				if err := EncodeWithOptions(
+					&buf, img, &EncodeOptions{PixelDepth: k.depth, RLE: rle},
+				); err != nil {
 					b.Fatalf("encode %s/%s: %v", sz.name, k.name, err)
 				}
+
 				data := buf.Bytes()
 
 				b.Run(sz.name+"/"+k.name+"/"+rleLabel(rle), func(b *testing.B) {
 					r := bytes.NewReader(data)
+
 					b.ResetTimer()
+
 					for i := 0; i < b.N; i++ {
 						r.Reset(data)
+
 						if _, err := Decode(r); err != nil {
 							b.Fatal(err)
 						}
@@ -181,13 +208,16 @@ func BenchmarkDecode(b *testing.B) {
 // on a representative full-HD true-color image.
 func BenchmarkDecodeWithMetadataAlpha(b *testing.B) {
 	src := buildNRGBA(1920, 1080)
+
 	for _, attributes := range []byte{1, 4} {
 		var encoded bytes.Buffer
+
 		if err := EncodeWithOptions(&encoded, src, &EncodeOptions{
 			Metadata: &TGA2Metadata{AttributesType: 3},
 		}); err != nil {
 			b.Fatalf("EncodeWithOptions attributes=%d: %v", attributes, err)
 		}
+
 		data := append([]byte(nil), encoded.Bytes()...)
 		footer := len(data) - tga2FooterSize
 		extOffset := int(binary.LittleEndian.Uint32(data[footer : footer+4]))
@@ -195,9 +225,12 @@ func BenchmarkDecodeWithMetadataAlpha(b *testing.B) {
 
 		b.Run(fmt.Sprintf("attributes-%d", attributes), func(b *testing.B) {
 			r := bytes.NewReader(data)
+
 			b.ResetTimer()
+
 			for i := 0; i < b.N; i++ {
 				r.Reset(data)
+
 				if _, _, err := DecodeWithMetadata(r); err != nil {
 					b.Fatal(err)
 				}
@@ -212,7 +245,9 @@ func BenchmarkDecodeRLEBottomOrigin(b *testing.B) {
 	for _, sz := range benchSizes {
 		for _, k := range benchKinds {
 			img := k.build(sz.w, sz.h)
+
 			var buf bytes.Buffer
+
 			if err := EncodeWithOptions(&buf, img, &EncodeOptions{
 				PixelDepth:   k.depth,
 				RLE:          true,
@@ -220,13 +255,17 @@ func BenchmarkDecodeRLEBottomOrigin(b *testing.B) {
 			}); err != nil {
 				b.Fatalf("encode %s/%s: %v", sz.name, k.name, err)
 			}
+
 			data := buf.Bytes()
 
 			b.Run(sz.name+"/"+k.name, func(b *testing.B) {
 				r := bytes.NewReader(data)
+
 				b.ResetTimer()
+
 				for i := 0; i < b.N; i++ {
 					r.Reset(data)
+
 					if _, err := Decode(r); err != nil {
 						b.Fatal(err)
 					}
@@ -246,6 +285,7 @@ func BenchmarkEncode(b *testing.B) {
 
 				b.Run(sz.name+"/"+k.name+"/"+rleLabel(rle), func(b *testing.B) {
 					b.ResetTimer()
+
 					for i := 0; i < b.N; i++ {
 						if err := EncodeWithOptions(io.Discard, img, opts); err != nil {
 							b.Fatal(err)
@@ -261,11 +301,14 @@ func BenchmarkEncode(b *testing.B) {
 // that do not match one of the encoder's concrete fast-path types.
 func BenchmarkEncodeGeneric(b *testing.B) {
 	img := buildGeneric(1920, 1080)
+
 	for _, depth := range []int{24, 32} {
 		for _, rle := range []bool{false, true} {
 			b.Run(fmt.Sprintf("%dbit/%s", depth, rleLabel(rle)), func(b *testing.B) {
 				opts := &EncodeOptions{PixelDepth: depth, RLE: rle}
+
 				b.ResetTimer()
+
 				for i := 0; i < b.N; i++ {
 					if err := EncodeWithOptions(io.Discard, img, opts); err != nil {
 						b.Fatal(err)
@@ -280,10 +323,13 @@ func BenchmarkEncodeGeneric(b *testing.B) {
 // without multiplying the main size/depth benchmark matrix.
 func BenchmarkEncodeRGBA(b *testing.B) {
 	img := buildRGBA(1920, 1080)
+
 	for _, rle := range []bool{false, true} {
 		b.Run(rleLabel(rle), func(b *testing.B) {
 			opts := &EncodeOptions{PixelDepth: 32, RLE: rle}
+
 			b.ResetTimer()
+
 			for i := 0; i < b.N; i++ {
 				if err := EncodeWithOptions(io.Discard, img, opts); err != nil {
 					b.Fatal(err)
@@ -300,8 +346,11 @@ func BenchmarkEncodeRLEPatterns(b *testing.B) {
 		img := buildRLEPattern(64, 64, mode)
 		b.Run(mode, func(b *testing.B) {
 			b.ResetTimer()
+
 			for i := 0; i < b.N; i++ {
-				if err := EncodeWithOptions(io.Discard, img, &EncodeOptions{PixelDepth: 24, RLE: true}); err != nil {
+				if err := EncodeWithOptions(
+					io.Discard, img, &EncodeOptions{PixelDepth: 24, RLE: true},
+				); err != nil {
 					b.Fatal(err)
 				}
 			}
@@ -316,9 +365,12 @@ func BenchmarkDecodeGray16(b *testing.B) {
 		data := buildGray16TGA(64, 64, rle)
 		b.Run(rleLabel(rle), func(b *testing.B) {
 			r := bytes.NewReader(data)
+
 			b.ResetTimer()
+
 			for i := 0; i < b.N; i++ {
 				r.Reset(data)
+
 				if _, err := Decode(r); err != nil {
 					b.Fatal(err)
 				}

@@ -12,6 +12,7 @@ const benchmarkPixels = 1920
 func benchmarkBuffers(bytesPerSourcePixel, bytesPerDestinationPixel int) ([]byte, []byte) {
 	src := make([]byte, benchmarkPixels*bytesPerSourcePixel)
 	dst := make([]byte, benchmarkPixels*bytesPerDestinationPixel)
+
 	for i := range src {
 		src[i] = byte(i*31 + 7)
 	}
@@ -25,6 +26,7 @@ func BenchmarkBGRToRGBA(b *testing.B) {
 	dst, src := benchmarkBuffers(3, 4)
 	b.SetBytes(int64(len(src)))
 	b.ResetTimer()
+
 	for i := 0; i < b.N; i++ {
 		BGRToRGBA(dst, src)
 	}
@@ -35,6 +37,7 @@ func BenchmarkSwapRB32(b *testing.B) {
 	dst, src := benchmarkBuffers(4, 4)
 	b.SetBytes(int64(len(src)))
 	b.ResetTimer()
+
 	for i := 0; i < b.N; i++ {
 		SwapRB32(dst, src)
 	}
@@ -45,6 +48,7 @@ func BenchmarkRGBAToBGR(b *testing.B) {
 	dst, src := benchmarkBuffers(4, 3)
 	b.SetBytes(int64(len(src)))
 	b.ResetTimer()
+
 	for i := 0; i < b.N; i++ {
 		RGBAToBGR(dst, src)
 	}
@@ -55,6 +59,7 @@ func BenchmarkRGB555ToRGBA(b *testing.B) {
 	dst, src := benchmarkBuffers(2, 4)
 	b.SetBytes(int64(len(src)))
 	b.ResetTimer()
+
 	for i := 0; i < b.N; i++ {
 		RGB555ToRGBA(dst, src)
 	}

@@ -16,6 +16,7 @@ func TestWrapTruncatedPreservesErrorIdentity(t *testing.T) {
 		if !errors.Is(err, ErrTruncated) {
 			t.Fatalf("error=%v, want ErrTruncated", err)
 		}
+
 		if !errors.Is(err, cause) {
 			t.Fatalf("error=%v, want underlying %v", err, cause)
 		}
@@ -23,7 +24,7 @@ func TestWrapTruncatedPreservesErrorIdentity(t *testing.T) {
 }
 
 func TestWrapTruncatedLeavesOtherErrorsUnchanged(t *testing.T) {
-	if got := wrapTruncated(ErrFormat); got != ErrFormat {
+	if got := wrapTruncated(ErrFormat); !errors.Is(got, ErrFormat) {
 		t.Fatalf("error=%v, want ErrFormat", got)
 	}
 }

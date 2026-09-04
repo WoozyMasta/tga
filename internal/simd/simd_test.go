@@ -24,6 +24,7 @@ func makeSrc(n int) []byte {
 	r := rand.New(rand.NewSource(int64(n)*1009 + 7))
 	b := make([]byte, n)
 	_, _ = r.Read(b)
+
 	return b
 }
 
@@ -34,14 +35,17 @@ func dstWithGuard(need int) []byte {
 	for i := range buf {
 		buf[i] = guard
 	}
+
 	return buf
 }
 
 func checkGuard(t *testing.T, buf []byte, need int) {
 	t.Helper()
+
 	for i := need; i < len(buf); i++ {
 		if buf[i] != guard {
 			t.Fatalf("out-of-bounds write at +%d (need=%d)", i-need, need)
+
 			return
 		}
 	}
@@ -55,9 +59,11 @@ func TestBGRToRGBA_MatchesScalar(t *testing.T) {
 
 		buf := dstWithGuard(px * 4)
 		BGRToRGBA(buf[:px*4], src)
+
 		if !bytes.Equal(buf[:px*4], want) {
 			t.Fatalf("px=%d: BGRToRGBA != scalar", px)
 		}
+
 		checkGuard(t, buf, px*4)
 	}
 }
@@ -70,9 +76,11 @@ func TestSwapRB32_MatchesScalar(t *testing.T) {
 
 		buf := dstWithGuard(px * 4)
 		SwapRB32(buf[:px*4], src)
+
 		if !bytes.Equal(buf[:px*4], want) {
 			t.Fatalf("px=%d: SwapRB32 != scalar", px)
 		}
+
 		checkGuard(t, buf, px*4)
 	}
 }
@@ -85,9 +93,11 @@ func TestRGBAToBGR_MatchesScalar(t *testing.T) {
 
 		buf := dstWithGuard(px * 3)
 		RGBAToBGR(buf[:px*3], src)
+
 		if !bytes.Equal(buf[:px*3], want) {
 			t.Fatalf("px=%d: RGBAToBGR != scalar", px)
 		}
+
 		checkGuard(t, buf, px*3)
 	}
 }
@@ -100,9 +110,11 @@ func TestRGB555ToRGBA_MatchesScalar(t *testing.T) {
 
 		buf := dstWithGuard(px * 4)
 		RGB555ToRGBA(buf[:px*4], src)
+
 		if !bytes.Equal(buf[:px*4], want) {
 			t.Fatalf("px=%d: RGB555ToRGBA != scalar\\n got=%x\\nwant=%x", px, buf[:px*4], want)
 		}
+
 		checkGuard(t, buf, px*4)
 	}
 }
@@ -115,9 +127,11 @@ func TestRGB555AlphaToRGBA_MatchesScalar(t *testing.T) {
 
 		buf := dstWithGuard(px * 4)
 		RGB555AlphaToRGBA(buf[:px*4], src)
+
 		if !bytes.Equal(buf[:px*4], want) {
 			t.Fatalf("px=%d: RGB555AlphaToRGBA != scalar\\n got=%x\\nwant=%x", px, buf[:px*4], want)
 		}
+
 		checkGuard(t, buf, px*4)
 	}
 }

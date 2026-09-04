@@ -40,6 +40,7 @@ func scalarRGBAToBGR(dst, src []byte) {
 // scalarRGB555ToRGBA converts little-endian RGB555 pixels to opaque RGBA pixels.
 func scalarRGB555ToRGBA(dst, src []byte) {
 	di := 0
+
 	for si := 0; si < len(src); si += 2 {
 		v := uint16(src[si]) | uint16(src[si+1])<<8
 		r := byte((v >> 10) & 0x1f)
@@ -56,6 +57,7 @@ func scalarRGB555ToRGBA(dst, src []byte) {
 // scalarRGB555AlphaToRGBA converts little-endian A1R5G5B5 pixels to RGBA pixels.
 func scalarRGB555AlphaToRGBA(dst, src []byte) {
 	di := 0
+
 	for si := 0; si < len(src); si += 2 {
 		v := uint16(src[si]) | uint16(src[si+1])<<8
 		r := byte((v >> 10) & 0x1f)
