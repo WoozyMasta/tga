@@ -39,6 +39,7 @@ func makeRawTGA24(width, height int, originTop bool) []byte {
 	return out
 }
 
+// TestDecodeConfig checks the color model and dimensions returned by DecodeConfig.
 func TestDecodeConfig(t *testing.T) {
 	data := makeRawTGA24(10, 20, true)
 
@@ -52,6 +53,7 @@ func TestDecodeConfig(t *testing.T) {
 	}
 }
 
+// TestDecodeConfig_ReadsImageIDAndColorMap checks that configuration decoding consumes the ID and palette.
 func TestDecodeConfig_ReadsImageIDAndColorMap(t *testing.T) {
 	data := append([]byte{
 		2, 1, typePaletted,
@@ -89,6 +91,7 @@ func TestDecodeConfig_ReadsImageIDAndColorMap(t *testing.T) {
 	}
 }
 
+// TestDecodeWithOptions_Limits checks pixel and decoded-byte resource limits.
 func TestDecodeWithOptions_Limits(t *testing.T) {
 	data := makeRawTGA24(2, 2, true)
 
@@ -112,12 +115,15 @@ func TestDecodeWithOptions_Limits(t *testing.T) {
 	}
 }
 
+// TestCheckedMul checks multiplication results and integer-overflow handling.
 func TestCheckedMul(t *testing.T) {
 	if _, err := checkedMul(maxInt, 2); !errors.Is(err, ErrFormat) {
 		t.Fatalf("overflow error = %v, want ErrFormat", err)
 	}
 }
 
+// TestDecodeRejectsPixelBufferOverflow
+// checks rejection of dimensions that overflow pixel storage.
 func TestDecodeRejectsPixelBufferOverflow(t *testing.T) {
 	for _, test := range []struct {
 		width int
@@ -141,6 +147,8 @@ func TestDecodeRejectsPixelBufferOverflow(t *testing.T) {
 	}
 }
 
+// TestDecodeAndConfig_HeaderValidation
+// checks consistent header validation for decoding and configuration.
 func TestDecodeAndConfig_HeaderValidation(t *testing.T) {
 	validTrueColor := makeRawTGA24(1, 1, true)
 
@@ -219,6 +227,8 @@ func TestDecodeAndConfig_HeaderValidation(t *testing.T) {
 	}
 }
 
+// TestDecode_TrueColorWithUnusedColorMap
+// checks true-color decoding when the header includes an unused palette.
 func TestDecode_TrueColorWithUnusedColorMap(t *testing.T) {
 	data := append([]byte{
 		0, 1, typeTrueColor,
@@ -239,6 +249,8 @@ func TestDecode_TrueColorWithUnusedColorMap(t *testing.T) {
 	}
 }
 
+// TestDecode_Synthetic24Bit
+// checks decoding of a synthetic 24-bit true-color image.
 func TestDecode_Synthetic24Bit(t *testing.T) {
 	// 2x2 image, top-left origin, one red pixel (0,0), rest black
 	header := [18]byte{
@@ -274,6 +286,7 @@ func TestDecode_Synthetic24Bit(t *testing.T) {
 	}
 }
 
+// TestDecode_Origins checks all supported horizontal and vertical image origins.
 func TestDecode_Origins(t *testing.T) {
 	want := [][2]color.NRGBA{
 		{{R: 255, A: 255}, {G: 255, A: 255}},
@@ -313,6 +326,7 @@ func TestDecode_Origins(t *testing.T) {
 	}
 }
 
+// TestDecode_InterleavedImageUnsupported checks rejection of interleaved image data.
 func TestDecode_InterleavedImageUnsupported(t *testing.T) {
 	data := makeRawTGA24(1, 1, true)
 	data[17] |= 0x40
@@ -328,6 +342,7 @@ func TestDecode_InterleavedImageUnsupported(t *testing.T) {
 	}
 }
 
+// makeOriginTGA24 builds a 2x2 24-bit fixture with the requested origin and compression.
 func makeOriginTGA24(descriptor uint8, rle bool, pixels [][2]color.NRGBA) []byte {
 	imageType := byte(typeTrueColor)
 	if rle {
@@ -368,6 +383,7 @@ func makeOriginTGA24(descriptor uint8, rle bool, pixels [][2]color.NRGBA) []byte
 	return append(header, payload...)
 }
 
+// TestDecode_HeaderTooShort checks the error returned for a truncated image header.
 func TestDecode_HeaderTooShort(t *testing.T) {
 	_, err := Decode(bytes.NewReader([]byte{0, 0, 0}))
 	if err == nil {
@@ -379,6 +395,7 @@ func TestDecode_HeaderTooShort(t *testing.T) {
 	}
 }
 
+// TestDecode_UnsupportedType checks rejection of unsupported image types.
 func TestDecode_UnsupportedType(t *testing.T) {
 	// Type 0 (no image data)
 	header := [18]byte{
@@ -399,6 +416,8 @@ func TestDecode_UnsupportedType(t *testing.T) {
 	}
 }
 
+// TestDecode_InvalidDimensions
+// checks rejection of zero and otherwise invalid image dimensions.
 func TestDecode_InvalidDimensions(t *testing.T) {
 	header := [18]byte{
 		0, 0, 2,
@@ -418,6 +437,7 @@ func TestDecode_InvalidDimensions(t *testing.T) {
 	}
 }
 
+// TestDecode_RLEOverrun checks rejection of RLE packets that exceed the image pixel count.
 func TestDecode_RLEOverrun(t *testing.T) {
 	// Minimal header: 1x1, type 10 (RLE true color), 24 bpp
 	header := [18]byte{
@@ -442,6 +462,7 @@ func TestDecode_RLEOverrun(t *testing.T) {
 	}
 }
 
+// TestDecode_RLETrueColor24 checks decoding of 24-bit RLE true-color pixels.
 func TestDecode_RLETrueColor24(t *testing.T) {
 	header := [18]byte{
 		0, 0, 10,
@@ -487,6 +508,8 @@ func TestDecode_RLETrueColor24(t *testing.T) {
 	}
 }
 
+// TestDecode_RLECrossesRowsWithBottomOrigin
+// checks RLE packets spanning rows in bottom-origin images.
 func TestDecode_RLECrossesRowsWithBottomOrigin(t *testing.T) {
 	header := [18]byte{
 		0, 0, typeRLETrueColor,
@@ -528,6 +551,7 @@ func TestDecode_RLECrossesRowsWithBottomOrigin(t *testing.T) {
 	}
 }
 
+// TestDecode_RLEGrayscale8 checks decoding of 8-bit RLE grayscale pixels.
 func TestDecode_RLEGrayscale8(t *testing.T) {
 	header := [18]byte{
 		0, 0, 11,
@@ -573,6 +597,7 @@ func TestDecode_RLEGrayscale8(t *testing.T) {
 	}
 }
 
+// TestDecode_Gray16Alpha checks decoding of 16-bit grayscale images with alpha.
 func TestDecode_Gray16Alpha(t *testing.T) {
 	for _, tt := range []struct {
 		name string
@@ -604,6 +629,8 @@ func TestDecode_Gray16Alpha(t *testing.T) {
 	}
 }
 
+// TestDecode_Gray16AlphaOriginAndDepth
+// checks grayscale-alpha decoding across origins and depth values.
 func TestDecode_Gray16AlphaOriginAndDepth(t *testing.T) {
 	header := []byte{
 		0, 0, typeGrayscale, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 1, 0, 16, maskOriginTop | maskOriginRight,
@@ -627,6 +654,8 @@ func TestDecode_Gray16AlphaOriginAndDepth(t *testing.T) {
 	}
 }
 
+// TestDecodeWithOptions_Gray16AlphaLimit
+// checks decoded-byte limits for 16-bit grayscale-alpha images.
 func TestDecodeWithOptions_Gray16AlphaLimit(t *testing.T) {
 	header := []byte{
 		0, 0, typeGrayscale, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 1, 0, 16, maskOriginTop,
@@ -638,6 +667,7 @@ func TestDecodeWithOptions_Gray16AlphaLimit(t *testing.T) {
 	}
 }
 
+// TestDecode_RLEPaletted8 checks decoding of 8-bit RLE color-mapped pixels.
 func TestDecode_RLEPaletted8(t *testing.T) {
 	header := [18]byte{
 		0, 1, 9,
@@ -678,6 +708,7 @@ func TestDecode_RLEPaletted8(t *testing.T) {
 	}
 }
 
+// TestDecode_PaletteIndices checks palette-origin adjustment and invalid palette-index handling.
 func TestDecode_PaletteIndices(t *testing.T) {
 	palette := []byte{
 		0, 0, 255,
@@ -761,6 +792,8 @@ func TestDecode_PaletteIndices(t *testing.T) {
 	}
 }
 
+// TestDecodeConfig_UnsupportedPaletteDepth
+// checks rejection of unsupported palette entry depths.
 func TestDecodeConfig_UnsupportedPaletteDepth(t *testing.T) {
 	data := makePalettedTGA(0, 1, 8, []byte{0}, []byte{0}, false)
 
@@ -770,6 +803,7 @@ func TestDecodeConfig_UnsupportedPaletteDepth(t *testing.T) {
 	}
 }
 
+// makePalettedTGA builds a color-mapped TGA fixture with the supplied palette and indices.
 func makePalettedTGA(first, length int, depth byte, palette, indices []byte, rle bool) []byte {
 	imageType := byte(typePaletted)
 	if rle {
@@ -797,6 +831,8 @@ func makePalettedTGA(first, length int, depth byte, palette, indices []byte, rle
 	return append(data, payload...)
 }
 
+// TestDecode_UnsupportedDepthForRLEType
+// checks rejection of unsupported pixel depths in RLE images.
 func TestDecode_UnsupportedDepthForRLEType(t *testing.T) {
 	header := [18]byte{
 		0, 0, 10,
@@ -816,6 +852,7 @@ func TestDecode_UnsupportedDepthForRLEType(t *testing.T) {
 	}
 }
 
+// TestDecode_PalettedWithoutColorMap checks rejection of indexed images without a color map.
 func TestDecode_PalettedWithoutColorMap(t *testing.T) {
 	header := [18]byte{
 		0, 0, 1,
@@ -837,6 +874,7 @@ func TestDecode_PalettedWithoutColorMap(t *testing.T) {
 	}
 }
 
+// TestDecodeRGB555 checks conversion of 15-bit RGB555 pixels to NRGBA values.
 func TestDecodeRGB555(t *testing.T) {
 	tests := []struct {
 		v    uint16
@@ -857,6 +895,8 @@ func TestDecodeRGB555(t *testing.T) {
 	}
 }
 
+// TestDecode_TrueColor16AlphaRoundTrip
+// checks round-trip preservation of 16-bit true-color alpha.
 func TestDecode_TrueColor16AlphaRoundTrip(t *testing.T) {
 	src := image.NewNRGBA(image.Rect(0, 0, 2, 2))
 	src.SetNRGBA(0, 0, color.NRGBA{R: 255, G: 64, B: 32, A: 0})
@@ -915,6 +955,8 @@ func TestDecode_TrueColor16AlphaRoundTrip(t *testing.T) {
 	}
 }
 
+// TestDecode_TrueColor15IgnoresHighBitForAlpha
+// checks that 15-bit RGB555 pixels remain opaque.
 func TestDecode_TrueColor15IgnoresHighBitForAlpha(t *testing.T) {
 	data := [20]byte{
 		0, 0, typeTrueColor,
@@ -935,6 +977,7 @@ func TestDecode_TrueColor15IgnoresHighBitForAlpha(t *testing.T) {
 	}
 }
 
+// TestEncodeDecodeRoundTrip checks true-color encode and decode round trips.
 func TestEncodeDecodeRoundTrip(t *testing.T) {
 	// Create small NRGBA, encode to buffer, decode, compare bounds and a pixel
 	img := image.NewNRGBA(image.Rect(0, 0, 4, 4))
@@ -964,6 +1007,7 @@ func TestEncodeDecodeRoundTrip(t *testing.T) {
 	}
 }
 
+// TestEncodeGrayRoundTrip checks grayscale encode and decode round trips.
 func TestEncodeGrayRoundTrip(t *testing.T) {
 	img := image.NewGray(image.Rect(0, 0, 4, 4))
 	img.SetGray(2, 2, color.Gray{Y: 200})
@@ -1129,6 +1173,7 @@ func TestRoundTrip_Testdata_EncodeFirst(t *testing.T) {
 	}
 }
 
+// TestWriteRLEPaletteRawAcrossRows checks raw palette packets that span image rows.
 func TestWriteRLEPaletteRawAcrossRows(t *testing.T) {
 	dst := make([]byte, 32*2)
 	src := make([]byte, 17)

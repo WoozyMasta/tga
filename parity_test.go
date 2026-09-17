@@ -12,6 +12,8 @@ import (
 	"testing"
 )
 
+// TestImageMagickParityFixtures
+// compares decoded ImageMagick fixtures with their PNG oracles.
 func TestImageMagickParityFixtures(t *testing.T) {
 	fixtures := []struct {
 		name  string
@@ -62,6 +64,7 @@ func TestImageMagickParityFixtures(t *testing.T) {
 	}
 }
 
+// parityChannelDelta returns the absolute difference between two channel values.
 func parityChannelDelta(a, b uint32) uint32 {
 	if a > b {
 		return a - b
@@ -70,6 +73,7 @@ func parityChannelDelta(a, b uint32) uint32 {
 	return b - a
 }
 
+// parityImagesEqual compares image bounds and channels with a one-level tolerance.
 func parityImagesEqual(a, b image.Image) bool {
 	if !a.Bounds().Eq(b.Bounds()) {
 		return false

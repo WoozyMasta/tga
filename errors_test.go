@@ -10,6 +10,7 @@ import (
 	"testing"
 )
 
+// TestWrapTruncatedPreservesErrorIdentity checks that truncation wrapping preserves both error identities.
 func TestWrapTruncatedPreservesErrorIdentity(t *testing.T) {
 	for _, cause := range []error{io.EOF, io.ErrUnexpectedEOF} {
 		err := wrapTruncated(cause)
@@ -23,6 +24,7 @@ func TestWrapTruncatedPreservesErrorIdentity(t *testing.T) {
 	}
 }
 
+// TestWrapTruncatedLeavesOtherErrorsUnchanged checks that unrelated errors pass through unchanged.
 func TestWrapTruncatedLeavesOtherErrorsUnchanged(t *testing.T) {
 	if got := wrapTruncated(ErrFormat); !errors.Is(got, ErrFormat) {
 		t.Fatalf("error=%v, want ErrFormat", got)

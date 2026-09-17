@@ -11,6 +11,7 @@ import (
 	"testing"
 )
 
+// TestExternalFtrvxmtrxFixtures compares decoded external fixtures with their PNG oracles.
 func TestExternalFtrvxmtrxFixtures(t *testing.T) {
 	fixtures := []string{
 		"monochrome8_bottom_left",
@@ -54,6 +55,7 @@ func TestExternalFtrvxmtrxFixtures(t *testing.T) {
 	}
 }
 
+// TestExternalConformanceSmokeFixtures checks headers and dimensions of external conformance images.
 func TestExternalConformanceSmokeFixtures(t *testing.T) {
 	fixtures := []struct {
 		name      string

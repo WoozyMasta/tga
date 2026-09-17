@@ -13,21 +13,26 @@ import (
 	"testing"
 )
 
+// writeCallCounter counts calls made to an underlying writer.
 type writeCallCounter struct {
 	bytes.Buffer
 	calls int
 }
 
+// genericTestImage provides image.Image behavior for encoder tests.
 type genericTestImage struct {
 	image.Image
 }
 
+// Write counts the call and forwards the bytes to the wrapped writer.
 func (w *writeCallCounter) Write(p []byte) (int, error) {
 	w.calls++
 
 	return w.Buffer.Write(p)
 }
 
+// TestEncode_RLEPacketsUseSingleWritePerPacket
+// checks that each RLE packet uses one writer call.
 func TestEncode_RLEPacketsUseSingleWritePerPacket(t *testing.T) {
 	var oneByte writeCallCounter
 
@@ -61,6 +66,7 @@ func TestEncode_RLEPacketsUseSingleWritePerPacket(t *testing.T) {
 	}
 }
 
+// TestWritePaletteUsesSingleWrite checks that palette data is emitted in one writer call.
 func TestWritePaletteUsesSingleWrite(t *testing.T) {
 	var counter writeCallCounter
 
@@ -75,6 +81,7 @@ func TestWritePaletteUsesSingleWrite(t *testing.T) {
 	}
 }
 
+// TestEncode_ZeroSize checks that encoding rejects images with empty bounds.
 func TestEncode_ZeroSize(t *testing.T) {
 	empty := image.NewNRGBA(image.Rect(0, 0, 0, 0))
 
@@ -102,6 +109,7 @@ func TestEncode_ZeroSize(t *testing.T) {
 	}
 }
 
+// TestEncode_TooLarge checks that encoding rejects dimensions beyond the TGA limit.
 func TestEncode_TooLarge(t *testing.T) {
 	// Width or height > 65535 must be rejected (uint16 overflow in header)
 	wide := image.NewNRGBA(image.Rect(0, 0, 70000, 1))
@@ -123,6 +131,7 @@ func TestEncode_TooLarge(t *testing.T) {
 	}
 }
 
+// TestEncode_OtherImageType checks encoding images outside the specialized pixel types.
 func TestEncode_OtherImageType(t *testing.T) {
 	rgba := image.NewRGBA(image.Rect(0, 0, 4, 4))
 	rgba.Set(1, 1, color.RGBA{R: 255, G: 0, B: 0, A: 255})
@@ -150,6 +159,7 @@ func TestEncode_OtherImageType(t *testing.T) {
 	}
 }
 
+// TestEncode_GenericImageRows checks generic image conversion across scan lines.
 func TestEncode_GenericImageRows(t *testing.T) {
 	src := image.NewNRGBA(image.Rect(5, 7, 9, 10))
 
@@ -193,6 +203,7 @@ func TestEncode_GenericImageRows(t *testing.T) {
 	}
 }
 
+// TestEncode_NonZeroBounds checks encoding images whose bounds do not start at the origin.
 func TestEncode_NonZeroBounds(t *testing.T) {
 	// Image with Min != (0,0) must encode the visible rectangle correctly
 	nrgba := image.NewNRGBA(image.Rect(5, 5, 15, 15))
@@ -226,6 +237,7 @@ func TestEncode_NonZeroBounds(t *testing.T) {
 	}
 }
 
+// TestEncodeWithOptions_RLEGray checks RLE encoding of grayscale images.
 func TestEncodeWithOptions_RLEGray(t *testing.T) {
 	img := image.NewGray(image.Rect(0, 0, 8, 2))
 	for i := 0; i < len(img.Pix); i++ {
@@ -264,6 +276,7 @@ func TestEncodeWithOptions_RLEGray(t *testing.T) {
 	}
 }
 
+// TestEncodeWithOptions_RLENRGBA checks RLE encoding of NRGBA true-color images.
 func TestEncodeWithOptions_RLENRGBA(t *testing.T) {
 	img := image.NewNRGBA(image.Rect(0, 0, 8, 2))
 
@@ -309,6 +322,7 @@ func TestEncodeWithOptions_RLENRGBA(t *testing.T) {
 	}
 }
 
+// TestEncode_DefaultUncompressed checks that default encoding uses raw pixel data.
 func TestEncode_DefaultUncompressed(t *testing.T) {
 	img := image.NewNRGBA(image.Rect(0, 0, 2, 2))
 
@@ -332,6 +346,7 @@ func TestEncode_DefaultUncompressed(t *testing.T) {
 	}
 }
 
+// TestEncodeWithOptions_TrueColor24 checks encoding true-color pixels at 24-bit depth.
 func TestEncodeWithOptions_TrueColor24(t *testing.T) {
 	img := image.NewNRGBA(image.Rect(0, 0, 2, 1))
 	img.SetNRGBA(0, 0, color.NRGBA{R: 10, G: 20, B: 30, A: 40})
@@ -379,6 +394,7 @@ func TestEncodeWithOptions_TrueColor24(t *testing.T) {
 	}
 }
 
+// TestEncodeWithOptions_TrueColor16 checks encoding true-color pixels at 16-bit depth.
 func TestEncodeWithOptions_TrueColor16(t *testing.T) {
 	img := image.NewNRGBA(image.Rect(0, 0, 1, 1))
 	src := color.NRGBA{R: 123, G: 45, B: 210, A: 255}
@@ -418,6 +434,7 @@ func TestEncodeWithOptions_TrueColor16(t *testing.T) {
 	}
 }
 
+// TestEncode_Paletted checks encoding of indexed images and their palettes.
 func TestEncode_Paletted(t *testing.T) {
 	pal := color.Palette{
 		color.NRGBA{R: 0, G: 0, B: 0, A: 255},
@@ -470,6 +487,7 @@ func TestEncode_Paletted(t *testing.T) {
 	}
 }
 
+// TestEncodeWithOptions_PalettedRLE checks RLE encoding of indexed images.
 func TestEncodeWithOptions_PalettedRLE(t *testing.T) {
 	pal := color.Palette{
 		color.NRGBA{R: 0, G: 0, B: 0, A: 255},
@@ -511,6 +529,7 @@ func TestEncodeWithOptions_PalettedRLE(t *testing.T) {
 	}
 }
 
+// TestEncodeWithOptions_PalettedColorMap32 checks palette encoding with 32-bit entries.
 func TestEncodeWithOptions_PalettedColorMap32(t *testing.T) {
 	pal := color.Palette{
 		color.NRGBA{R: 0, G: 0, B: 0, A: 255},
@@ -546,6 +565,7 @@ func TestEncodeWithOptions_PalettedColorMap32(t *testing.T) {
 	}
 }
 
+// TestEncodeWithOptions_UnsupportedDepth checks rejection of unsupported output depths.
 func TestEncodeWithOptions_UnsupportedDepth(t *testing.T) {
 	img := image.NewNRGBA(image.Rect(0, 0, 1, 1))
 
@@ -583,6 +603,8 @@ func TestEncodeWithOptions_UnsupportedDepth(t *testing.T) {
 	}
 }
 
+// TestEncodeWithOptions_IgnoresIrrelevantDepthOptions
+// checks depth options that do not apply to the image type.
 func TestEncodeWithOptions_IgnoresIrrelevantDepthOptions(t *testing.T) {
 	tests := []struct {
 		name string
@@ -621,6 +643,7 @@ func TestEncodeWithOptions_IgnoresIrrelevantDepthOptions(t *testing.T) {
 	}
 }
 
+// TestEncodeWithOptions_ImageID checks writing and decoding the image ID field.
 func TestEncodeWithOptions_ImageID(t *testing.T) {
 	img := image.NewNRGBA(image.Rect(0, 0, 2, 2))
 	imageID := []byte("example-id")
@@ -655,6 +678,7 @@ func TestEncodeWithOptions_ImageID(t *testing.T) {
 	}
 }
 
+// TestEncodeWithOptions_OriginBottom checks bottom-left image origin encoding.
 func TestEncodeWithOptions_OriginBottom(t *testing.T) {
 	img := image.NewNRGBA(image.Rect(0, 0, 2, 2))
 	img.SetNRGBA(0, 0, color.NRGBA{R: 255, A: 255})
@@ -686,6 +710,8 @@ func TestEncodeWithOptions_OriginBottom(t *testing.T) {
 	}
 }
 
+// TestEncodeWithOptions_MetadataAttributeType
+// checks encoding explicit TGA 2.0 alpha attributes.
 func TestEncodeWithOptions_MetadataAttributeType(t *testing.T) {
 	img := image.NewNRGBA(image.Rect(0, 0, 1, 1))
 	img.SetNRGBA(0, 0, color.NRGBA{R: 1, G: 2, B: 3, A: 255})
@@ -722,6 +748,8 @@ func TestEncodeWithOptions_MetadataAttributeType(t *testing.T) {
 	}
 }
 
+// TestEncodeWithOptions_DerivesAlphaMetadataFromOutput
+// checks alpha metadata based on emitted pixels.
 func TestEncodeWithOptions_DerivesAlphaMetadataFromOutput(t *testing.T) {
 	tests := []struct {
 		name          string
@@ -798,6 +826,8 @@ func TestEncodeWithOptions_DerivesAlphaMetadataFromOutput(t *testing.T) {
 	}
 }
 
+// TestEncodeWithOptions_RejectsContradictoryAlphaMetadata
+// checks invalid alpha metadata combinations.
 func TestEncodeWithOptions_RejectsContradictoryAlphaMetadata(t *testing.T) {
 	tests := []struct {
 		name string
@@ -838,6 +868,8 @@ func TestEncodeWithOptions_RejectsContradictoryAlphaMetadata(t *testing.T) {
 	}
 }
 
+// TestEncodeWithOptions_ImageIDTooLong
+// checks rejection of image IDs exceeding the format limit.
 func TestEncodeWithOptions_ImageIDTooLong(t *testing.T) {
 	img := image.NewNRGBA(image.Rect(0, 0, 1, 1))
 	longID := make([]byte, 256)

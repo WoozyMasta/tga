@@ -18,6 +18,8 @@ import (
 	"time"
 )
 
+// TestEncodeWithOptions_TGA2MetadataWritesFooterAndAreas
+// checks TGA 2.0 footer and metadata encoding.
 func TestEncodeWithOptions_TGA2MetadataWritesFooterAndAreas(t *testing.T) {
 	img := image.NewNRGBA(image.Rect(0, 0, 2, 2))
 	img.SetNRGBA(0, 0, color.NRGBA{R: 255, G: 0, B: 0, A: 255})
@@ -182,6 +184,7 @@ func TestEncodeWithOptions_TGA2MetadataWritesFooterAndAreas(t *testing.T) {
 	}
 }
 
+// TestEncodeWithOptions_TGA2DeveloperDirectory checks developer-field directory round trips.
 func TestEncodeWithOptions_TGA2DeveloperDirectory(t *testing.T) {
 	img := image.NewNRGBA(image.Rect(0, 0, 1, 1))
 	meta := &TGA2Metadata{DeveloperFields: []DeveloperField{
@@ -208,6 +211,8 @@ func TestEncodeWithOptions_TGA2DeveloperDirectory(t *testing.T) {
 	}
 }
 
+// TestEncodeWithOptions_TGA2ThumbnailUsesImageFormat
+// checks that thumbnails use the main image pixel format.
 func TestEncodeWithOptions_TGA2ThumbnailUsesImageFormat(t *testing.T) {
 	palette := color.Palette{
 		color.NRGBA{R: 10, G: 20, B: 30, A: 255},
@@ -289,6 +294,8 @@ func TestEncodeWithOptions_TGA2ThumbnailUsesImageFormat(t *testing.T) {
 	}
 }
 
+// TestDecodeWithMetadata_RejectsInvalidDeveloperDirectory
+// checks rejection of out-of-range developer fields.
 func TestDecodeWithMetadata_RejectsInvalidDeveloperDirectory(t *testing.T) {
 	img := image.NewNRGBA(image.Rect(0, 0, 1, 1))
 
@@ -311,6 +318,8 @@ func TestDecodeWithMetadata_RejectsInvalidDeveloperDirectory(t *testing.T) {
 	}
 }
 
+// TestDecodeWithMetadata_AllowsDeveloperDirectoryBeforeExtension
+// checks valid metadata areas in reordered layout.
 func TestDecodeWithMetadata_AllowsDeveloperDirectoryBeforeExtension(t *testing.T) {
 	img := image.NewNRGBA(image.Rect(0, 0, 1, 1))
 
@@ -363,6 +372,8 @@ func TestDecodeWithMetadata_AllowsDeveloperDirectoryBeforeExtension(t *testing.T
 	}
 }
 
+// TestDecodeWithMetadata_PreservesInternalEmptyComments
+// checks that blank lines between comments are retained.
 func TestDecodeWithMetadata_PreservesInternalEmptyComments(t *testing.T) {
 	img := image.NewNRGBA(image.Rect(0, 0, 1, 1))
 	want := []string{"first", "", "third"}
@@ -385,6 +396,8 @@ func TestDecodeWithMetadata_PreservesInternalEmptyComments(t *testing.T) {
 	}
 }
 
+// TestDecodeWithMetadataOptions_MetadataLimit
+// checks resource limits for decoded metadata.
 func TestDecodeWithMetadataOptions_MetadataLimit(t *testing.T) {
 	img := image.NewNRGBA(image.Rect(0, 0, 1, 1))
 
@@ -413,6 +426,8 @@ func TestDecodeWithMetadataOptions_MetadataLimit(t *testing.T) {
 	}
 }
 
+// TestEncodeWithOptions_TGA2ExtensionTables
+// checks extension-area color and scan-line tables.
 func TestEncodeWithOptions_TGA2ExtensionTables(t *testing.T) {
 	img := image.NewNRGBA(image.Rect(0, 0, 1, 2))
 	correction := make([]TGA2ColorCorrectionEntry, tga2ColorCorrectionEntries)
@@ -447,6 +462,8 @@ func TestEncodeWithOptions_TGA2ExtensionTables(t *testing.T) {
 	}
 }
 
+// TestDecodeWithMetadata_AllowsPostageBeforeExtension
+// checks valid postage stamps before the extension area.
 func TestDecodeWithMetadata_AllowsPostageBeforeExtension(t *testing.T) {
 	src := image.NewNRGBA(image.Rect(0, 0, 1, 1))
 	thumb := image.NewNRGBA(image.Rect(0, 0, 2, 1))
@@ -507,6 +524,8 @@ func TestDecodeWithMetadata_AllowsPostageBeforeExtension(t *testing.T) {
 	}
 }
 
+// TestDecodeWithMetadata_RejectsInvalidOffsets
+// checks rejection of invalid TGA 2.0 area offsets.
 func TestDecodeWithMetadata_RejectsInvalidOffsets(t *testing.T) {
 	img := image.NewNRGBA(image.Rect(0, 0, 1, 1))
 
@@ -534,6 +553,8 @@ func TestDecodeWithMetadata_RejectsInvalidOffsets(t *testing.T) {
 	}
 }
 
+// TestDecodeWithMetadata_AlphaAttributes
+// checks image models selected by TGA 2.0 alpha attributes.
 func TestDecodeWithMetadata_AlphaAttributes(t *testing.T) {
 	src := image.NewNRGBA(image.Rect(0, 0, 1, 1))
 	src.SetNRGBA(0, 0, color.NRGBA{R: 100, G: 50, B: 25, A: 128})
@@ -633,7 +654,9 @@ func TestDecodeWithMetadata_AlphaAttributes(t *testing.T) {
 	}
 }
 
-func TestDecodeWithMetadata_AttributesIgnorePhysicalAlphaWithoutDescriptor(t *testing.T) {
+// TestDecodeWithMetadata_AlphaWithoutDescriptor
+// checks alpha semantics without descriptor bits.
+func TestDecodeWithMetadata_AlphaWithoutDescriptor(t *testing.T) {
 	src := image.NewNRGBA(image.Rect(0, 0, 1, 1))
 	src.SetNRGBA(0, 0, color.NRGBA{R: 100, G: 50, B: 25, A: 128})
 
@@ -668,6 +691,8 @@ func TestDecodeWithMetadata_AttributesIgnorePhysicalAlphaWithoutDescriptor(t *te
 	}
 }
 
+// TestEncodeWithOptions_RejectsInvalidMetadataBeforeWriting
+// checks validation before output is written.
 func TestEncodeWithOptions_RejectsInvalidMetadataBeforeWriting(t *testing.T) {
 	img := image.NewNRGBA(image.Rect(0, 0, 1, 1))
 	tooLargeThumbnail := image.NewNRGBA(image.Rect(0, 0, 256, 1))
@@ -716,6 +741,8 @@ func TestEncodeWithOptions_RejectsInvalidMetadataBeforeWriting(t *testing.T) {
 	}
 }
 
+// TestWriteTGA2Tail_RejectsOffsetOverflowBeforeWriting
+// checks offset overflow handling before output is written.
 func TestWriteTGA2Tail_RejectsOffsetOverflowBeforeWriting(t *testing.T) {
 	var buf bytes.Buffer
 
@@ -734,6 +761,8 @@ func TestWriteTGA2Tail_RejectsOffsetOverflowBeforeWriting(t *testing.T) {
 	}
 }
 
+// TestEncode_DefaultKeepsNoTGA2Footer
+// checks that default encoding omits TGA 2.0 metadata.
 func TestEncode_DefaultKeepsNoTGA2Footer(t *testing.T) {
 	img := image.NewNRGBA(image.Rect(0, 0, 2, 2))
 

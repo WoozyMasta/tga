@@ -17,6 +17,7 @@ var pixelCounts = []int{
 	31, 32, 33, 63, 64, 65, 100, 255, 256, 257, 1000, 1920,
 }
 
+// guard is the byte used to detect writes past the requested destination length.
 const guard = 0xAA
 
 // makeSrc returns n deterministic pseudo-random bytes.
@@ -39,6 +40,7 @@ func dstWithGuard(need int) []byte {
 	return buf
 }
 
+// checkGuard fails when a conversion writes beyond the requested destination length.
 func checkGuard(t *testing.T, buf []byte, need int) {
 	t.Helper()
 
@@ -51,6 +53,7 @@ func checkGuard(t *testing.T, buf []byte, need int) {
 	}
 }
 
+// TestBGRToRGBA_MatchesScalar compares BGR conversion with the scalar reference.
 func TestBGRToRGBA_MatchesScalar(t *testing.T) {
 	for _, px := range pixelCounts {
 		src := makeSrc(px * 3)
@@ -68,6 +71,7 @@ func TestBGRToRGBA_MatchesScalar(t *testing.T) {
 	}
 }
 
+// TestSwapRB32_MatchesScalar compares 32-bit red-blue swapping with the scalar reference.
 func TestSwapRB32_MatchesScalar(t *testing.T) {
 	for _, px := range pixelCounts {
 		src := makeSrc(px * 4)
@@ -85,6 +89,7 @@ func TestSwapRB32_MatchesScalar(t *testing.T) {
 	}
 }
 
+// TestRGBAToBGR_MatchesScalar compares RGBA conversion with the scalar reference.
 func TestRGBAToBGR_MatchesScalar(t *testing.T) {
 	for _, px := range pixelCounts {
 		src := makeSrc(px * 4)
@@ -102,6 +107,7 @@ func TestRGBAToBGR_MatchesScalar(t *testing.T) {
 	}
 }
 
+// TestRGB555ToRGBA_MatchesScalar compares RGB555 conversion with the scalar reference.
 func TestRGB555ToRGBA_MatchesScalar(t *testing.T) {
 	for _, px := range pixelCounts {
 		src := makeSrc(px * 2)
@@ -119,6 +125,7 @@ func TestRGB555ToRGBA_MatchesScalar(t *testing.T) {
 	}
 }
 
+// TestRGB555AlphaToRGBA_MatchesScalar compares A1R5G5B5 conversion with the scalar reference.
 func TestRGB555AlphaToRGBA_MatchesScalar(t *testing.T) {
 	for _, px := range pixelCounts {
 		src := makeSrc(px * 2)

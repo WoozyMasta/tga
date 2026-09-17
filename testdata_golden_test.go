@@ -131,6 +131,7 @@ func loadHeader(path string) ([18]byte, []byte, error) {
 	return header, data, nil
 }
 
+// TestGolden_TestdataSamples checks encoded samples against their golden TGA fixtures.
 func TestGolden_TestdataSamples(t *testing.T) {
 	basePattern := makeGoldenPatternNRGBA(16, 16)
 	cases := []goldenImageSpec{

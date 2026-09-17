@@ -12,6 +12,7 @@ import (
 	"github.com/woozymasta/tga"
 )
 
+// ExampleDecode demonstrates decoding a TGA image.
 func ExampleDecode() {
 	var encoded bytes.Buffer
 
@@ -30,6 +31,7 @@ func ExampleDecode() {
 	// 1 1
 }
 
+// ExampleDecodeWithMetadata demonstrates reading TGA 2.0 metadata.
 func ExampleDecodeWithMetadata() {
 	var encoded bytes.Buffer
 
@@ -54,6 +56,7 @@ func ExampleDecodeWithMetadata() {
 	// Example
 }
 
+// ExampleDecodeConfig demonstrates reading image dimensions without decoding pixels.
 func ExampleDecodeConfig() {
 	var encoded bytes.Buffer
 
@@ -72,6 +75,7 @@ func ExampleDecodeConfig() {
 	// 3 2
 }
 
+// ExampleDecodeWithOptions demonstrates decoding with resource limits.
 func ExampleDecodeWithOptions() {
 	var encoded bytes.Buffer
 
@@ -92,6 +96,7 @@ func ExampleDecodeWithOptions() {
 	// true
 }
 
+// ExampleEncodeWithOptions demonstrates encoding with depth and RLE options.
 func ExampleEncodeWithOptions() {
 	var encoded bytes.Buffer
 

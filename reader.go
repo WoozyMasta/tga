@@ -28,6 +28,7 @@ const (
 	maskInterleave  = 0xc0 // Bits 6-7 of image descriptor: interleave mode.
 )
 
+// maxInt is the largest integer representable by the current architecture.
 const maxInt = int(^uint(0) >> 1)
 
 // DecodeOptions limits resources consumed by DecodeWithOptions.
@@ -169,6 +170,7 @@ func DecodeWithOptions(r io.Reader, opts DecodeOptions) (image.Image, error) {
 	return decode(r, opts)
 }
 
+// decode parses and decodes a TGA image while applying the supplied resource limits.
 func decode(r io.Reader, opts DecodeOptions) (img image.Image, err error) {
 	defer func() {
 		err = wrapTruncated(err)

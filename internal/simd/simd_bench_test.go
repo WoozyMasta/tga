@@ -6,6 +6,7 @@ package simd
 
 import "testing"
 
+// benchmarkPixels is the number of pixels used by SIMD conversion benchmarks.
 const benchmarkPixels = 1920
 
 // benchmarkBuffers returns reusable source and destination scanline buffers.

@@ -26,6 +26,7 @@ var benchPalette = color.Palette{
 // so RLE benchmarks compress realistically instead of degenerating to all-same data.
 func patternIndex(x, y int) int { return (x/16 + y/16) % len(benchPalette) }
 
+// buildNRGBA creates an NRGBA benchmark image using the shared palette pattern.
 func buildNRGBA(w, h int) image.Image {
 	img := image.NewNRGBA(image.Rect(0, 0, w, h))
 	for y := range h {
@@ -37,6 +38,7 @@ func buildNRGBA(w, h int) image.Image {
 	return img
 }
 
+// genericBenchImage wraps an image to exercise the encoder's generic-image path.
 type genericBenchImage struct {
 	image.Image
 }
@@ -119,6 +121,7 @@ func buildGray16TGA(w, h int, rle bool) []byte {
 	return data
 }
 
+// buildGray creates a grayscale benchmark image using the shared palette pattern.
 func buildGray(w, h int) image.Image {
 	img := image.NewGray(image.Rect(0, 0, w, h))
 	for y := range h {
@@ -130,6 +133,7 @@ func buildGray(w, h int) image.Image {
 	return img
 }
 
+// buildPaletted creates a paletted benchmark image using the shared palette pattern.
 func buildPaletted(w, h int) image.Image {
 	img := image.NewPaletted(image.Rect(0, 0, w, h), benchPalette)
 	for y := range h {
@@ -141,6 +145,7 @@ func buildPaletted(w, h int) image.Image {
 	return img
 }
 
+// benchSizes lists the image dimensions used by codec benchmarks.
 var benchSizes = []struct {
 	name string
 	w, h int
@@ -149,6 +154,7 @@ var benchSizes = []struct {
 	{"1920x1080", 1920, 1080},
 }
 
+// benchKinds lists the image formats and builders used by codec benchmarks.
 var benchKinds = []struct {
 	name  string
 	depth int // true-color PixelDepth; 0 (default) for gray/paletted
@@ -161,6 +167,7 @@ var benchKinds = []struct {
 	{"TrueColor32", 32, buildNRGBA},
 }
 
+// rleLabel returns the benchmark label for raw or RLE encoding.
 func rleLabel(rle bool) string {
 	if rle {
 		return "RLE"

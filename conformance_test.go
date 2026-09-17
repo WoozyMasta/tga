@@ -95,6 +95,8 @@ func makeConformancePaletted(rle bool, descriptor byte) []byte {
 	return append(append(header, palette...), indices...)
 }
 
+// TestConformanceMatrix
+// checks supported pixel formats, depths, origins, and compression modes.
 func TestConformanceMatrix(t *testing.T) {
 	for _, depth := range []int{15, 16, 24, 32} {
 		for _, rle := range []bool{false, true} {
@@ -156,6 +158,8 @@ func TestConformanceMatrix(t *testing.T) {
 	}
 }
 
+// TestConformanceMalformedMatrix
+// checks errors for malformed images and resource-limit violations.
 func TestConformanceMalformedMatrix(t *testing.T) {
 	valid := makeConformanceTrueColor(24, false, maskOriginTop)
 	validRLE := makeConformanceTrueColor(24, true, maskOriginTop)

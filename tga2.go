@@ -35,11 +35,14 @@ const (
 	tga2OffAttrType     = 494 // tga2OffAttrType stores the image attribute type.
 )
 
+// tga2FooterSignature identifies the TGA 2.0 footer.
 const tga2FooterSignature = "TRUEVISION-XFILE.\x00"
 
 const (
+	// tga2ColorCorrectionEntries is the number of entries in a correction table.
 	tga2ColorCorrectionEntries = 256
-	tga2ColorCorrectionSize    = tga2ColorCorrectionEntries * 4 * 2
+	// tga2ColorCorrectionSize is the serialized size of a correction table in bytes.
+	tga2ColorCorrectionSize = tga2ColorCorrectionEntries * 4 * 2
 )
 
 // Info contains metadata read by DecodeWithMetadata.
@@ -389,7 +392,6 @@ func readDeveloperDirectory(
 	return fields, area, nil
 }
 
-// applyTGA2AlphaSemantics maps TGA 2.0 alpha attributes to Go image models.
 // hasPhysicalAlpha reports whether the encoded pixel format contains alpha data.
 func hasPhysicalAlpha(header [headerSize]byte) bool {
 	switch header[2] {
@@ -407,7 +409,7 @@ func hasPhysicalAlpha(header [headerSize]byte) bool {
 	}
 }
 
-// applyTGA2AlphaSemantics applies metadata semantics to physical alpha data.
+// applyTGA2AlphaSemantics maps TGA 2.0 alpha attributes to Go image models.
 func applyTGA2AlphaSemantics(
 	img image.Image,
 	attributesType byte,
