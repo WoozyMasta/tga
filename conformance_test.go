@@ -12,89 +12,6 @@ import (
 	"testing"
 )
 
-// makeConformanceTrueColor builds a deterministic synthetic true-color sample.
-func makeConformanceTrueColor(depth int, rle bool, descriptor byte) []byte {
-	imageType := byte(typeTrueColor)
-	if rle {
-		imageType = typeRLETrueColor
-	}
-
-	header := []byte{
-		0, 0, imageType,
-		0, 0, 0, 0, 0,
-		0, 0, 0, 0,
-		2, 0, 2, 0,
-		byte(depth), descriptor,
-	}
-	bytesPerPixel := (depth + 7) / 8
-	pixels := make([]byte, 4*bytesPerPixel)
-
-	for i := range pixels {
-		pixels[i] = byte(i*17 + 3)
-	}
-
-	if rle {
-		pixels = append([]byte{0x03}, pixels...)
-	}
-
-	return append(header, pixels...)
-}
-
-// makeConformanceGray builds a deterministic synthetic grayscale sample.
-func makeConformanceGray(depth int, rle bool, descriptor byte) []byte {
-	imageType := byte(typeGrayscale)
-	if rle {
-		imageType = typeRLEGrayscale
-	}
-
-	header := []byte{
-		0, 0, imageType,
-		0, 0, 0, 0, 0,
-		0, 0, 0, 0,
-		2, 0, 2, 0,
-		byte(depth), descriptor,
-	}
-	bytesPerPixel := depth / 8
-	pixels := make([]byte, 4*bytesPerPixel)
-
-	for i := range pixels {
-		pixels[i] = byte(i*29 + 5)
-	}
-
-	if rle {
-		pixels = append([]byte{0x03}, pixels...)
-	}
-
-	return append(header, pixels...)
-}
-
-// makeConformancePaletted builds a palette with a non-zero first index.
-func makeConformancePaletted(rle bool, descriptor byte) []byte {
-	imageType := byte(typePaletted)
-	if rle {
-		imageType = typeRLEPaletted
-	}
-
-	header := []byte{
-		0, 1, imageType,
-		2, 0, 2, 0, 24,
-		0, 0, 0, 0,
-		2, 0, 2, 0,
-		8, descriptor,
-	}
-	palette := []byte{
-		0, 0, 255,
-		0, 255, 0,
-	}
-	indices := []byte{2, 3, 2, 3}
-
-	if rle {
-		indices = append([]byte{0x03}, indices...)
-	}
-
-	return append(append(header, palette...), indices...)
-}
-
 // TestConformanceMatrix
 // checks supported pixel formats, depths, origins, and compression modes.
 func TestConformanceMatrix(t *testing.T) {
@@ -221,4 +138,87 @@ func TestConformanceMalformedMatrix(t *testing.T) {
 	); !errors.Is(err, ErrResourceLimit) {
 		t.Fatalf("large image error = %v, want %v", err, ErrResourceLimit)
 	}
+}
+
+// makeConformanceTrueColor builds a deterministic synthetic true-color sample.
+func makeConformanceTrueColor(depth int, rle bool, descriptor byte) []byte {
+	imageType := byte(typeTrueColor)
+	if rle {
+		imageType = typeRLETrueColor
+	}
+
+	header := []byte{
+		0, 0, imageType,
+		0, 0, 0, 0, 0,
+		0, 0, 0, 0,
+		2, 0, 2, 0,
+		byte(depth), descriptor,
+	}
+	bytesPerPixel := (depth + 7) / 8
+	pixels := make([]byte, 4*bytesPerPixel)
+
+	for i := range pixels {
+		pixels[i] = byte(i*17 + 3)
+	}
+
+	if rle {
+		pixels = append([]byte{0x03}, pixels...)
+	}
+
+	return append(header, pixels...)
+}
+
+// makeConformanceGray builds a deterministic synthetic grayscale sample.
+func makeConformanceGray(depth int, rle bool, descriptor byte) []byte {
+	imageType := byte(typeGrayscale)
+	if rle {
+		imageType = typeRLEGrayscale
+	}
+
+	header := []byte{
+		0, 0, imageType,
+		0, 0, 0, 0, 0,
+		0, 0, 0, 0,
+		2, 0, 2, 0,
+		byte(depth), descriptor,
+	}
+	bytesPerPixel := depth / 8
+	pixels := make([]byte, 4*bytesPerPixel)
+
+	for i := range pixels {
+		pixels[i] = byte(i*29 + 5)
+	}
+
+	if rle {
+		pixels = append([]byte{0x03}, pixels...)
+	}
+
+	return append(header, pixels...)
+}
+
+// makeConformancePaletted builds a palette with a non-zero first index.
+func makeConformancePaletted(rle bool, descriptor byte) []byte {
+	imageType := byte(typePaletted)
+	if rle {
+		imageType = typeRLEPaletted
+	}
+
+	header := []byte{
+		0, 1, imageType,
+		2, 0, 2, 0, 24,
+		0, 0, 0, 0,
+		2, 0, 2, 0,
+		8, descriptor,
+	}
+	palette := []byte{
+		0, 0, 255,
+		0, 255, 0,
+	}
+	indices := []byte{2, 3, 2, 3}
+
+	if rle {
+		indices = append([]byte{0x03}, indices...)
+	}
+
+	return append(append(header, palette...), indices...)
 }

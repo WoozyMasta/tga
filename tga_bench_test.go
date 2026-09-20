@@ -22,129 +22,6 @@ var benchPalette = color.Palette{
 	color.NRGBA{R: 250, G: 250, B: 60, A: 255},
 }
 
-// patternIndex maps (x,y) to a palette index in ~16px horizontal runs,
-// so RLE benchmarks compress realistically instead of degenerating to all-same data.
-func patternIndex(x, y int) int { return (x/16 + y/16) % len(benchPalette) }
-
-// buildNRGBA creates an NRGBA benchmark image using the shared palette pattern.
-func buildNRGBA(w, h int) image.Image {
-	img := image.NewNRGBA(image.Rect(0, 0, w, h))
-	for y := range h {
-		for x := range w {
-			img.SetNRGBA(x, y, benchPalette[patternIndex(x, y)].(color.NRGBA))
-		}
-	}
-
-	return img
-}
-
-// genericBenchImage wraps an image to exercise the encoder's generic-image path.
-type genericBenchImage struct {
-	image.Image
-}
-
-// buildGeneric wraps an NRGBA image to force the generic encoder path.
-func buildGeneric(w, h int) image.Image {
-	return genericBenchImage{Image: buildNRGBA(w, h)}
-}
-
-// buildRGBA creates the concrete premultiplied-alpha benchmark input.
-func buildRGBA(w, h int) image.Image {
-	src := buildNRGBA(w, h).(*image.NRGBA)
-	dst := image.NewRGBA(image.Rect(0, 0, w, h))
-	copy(dst.Pix, src.Pix)
-
-	return dst
-}
-
-// buildRLEPattern creates a small image with a controlled compression profile.
-func buildRLEPattern(w, h int, mode string) image.Image {
-	if mode == "solid" {
-		img := image.NewNRGBA(image.Rect(0, 0, w, h))
-		for i := range img.Pix {
-			img.Pix[i] = 255
-		}
-
-		return img
-	}
-
-	if mode == "mixed" {
-		return buildNRGBA(w, h)
-	}
-
-	img := image.NewNRGBA(image.Rect(0, 0, w, h))
-	for y := range h {
-		for x := range w {
-			i := (y*w + x) * 4
-			img.Pix[i+0] = byte(x*37 + y*13)
-			img.Pix[i+1] = byte(x*17 + y*29)
-			img.Pix[i+2] = byte(x*11 + y*43)
-			img.Pix[i+3] = 255
-		}
-	}
-
-	return img
-}
-
-// buildGray16TGA creates a bounded raw or RLE Gray16 fixture for decoding.
-func buildGray16TGA(w, h int, rle bool) []byte {
-	imageType := byte(typeGrayscale)
-	if rle {
-		imageType = typeRLEGrayscale
-	}
-
-	data := []byte{
-		0, 0,
-		imageType,
-		0, 0, 0, 0, 0, 0, 0, 0, 0,
-		byte(w), byte(w >> 8), byte(h), byte(h >> 8),
-		16, 0x20,
-	}
-	pixels := make([]byte, w*h*2)
-
-	for i := 0; i < len(pixels); i += 2 {
-		pixels[i] = byte(i)
-		pixels[i+1] = byte(i >> 1)
-	}
-
-	if !rle {
-		return append(data, pixels...)
-	}
-
-	for offset := 0; offset < w*h; {
-		count := min(128, w*h-offset)
-		data = append(data, byte(count-1))
-		data = append(data, pixels[offset*2:(offset+count)*2]...)
-		offset += count
-	}
-
-	return data
-}
-
-// buildGray creates a grayscale benchmark image using the shared palette pattern.
-func buildGray(w, h int) image.Image {
-	img := image.NewGray(image.Rect(0, 0, w, h))
-	for y := range h {
-		for x := range w {
-			img.SetGray(x, y, color.Gray{Y: uint8(patternIndex(x, y) * 80)})
-		}
-	}
-
-	return img
-}
-
-// buildPaletted creates a paletted benchmark image using the shared palette pattern.
-func buildPaletted(w, h int) image.Image {
-	img := image.NewPaletted(image.Rect(0, 0, w, h), benchPalette)
-	for y := range h {
-		for x := range w {
-			img.SetColorIndex(x, y, uint8(patternIndex(x, y)))
-		}
-	}
-
-	return img
-}
-
 // benchSizes lists the image dimensions used by codec benchmarks.
 var benchSizes = []struct {
 	name string
@@ -167,13 +44,9 @@ var benchKinds = []struct {
 	{"TrueColor32", 32, buildNRGBA},
 }
 
-// rleLabel returns the benchmark label for raw or RLE encoding.
-func rleLabel(rle bool) string {
-	if rle {
-		return "RLE"
-	}
-
-	return "Raw"
+// genericBenchImage wraps an image to exercise the encoder's generic-image path.
+type genericBenchImage struct {
+	image.Image
 }
 
 // BenchmarkDecode covers Decode over {size} x {kind/depth} x {RLE on/off}.
@@ -384,4 +257,131 @@ func BenchmarkDecodeGray16(b *testing.B) {
 			}
 		})
 	}
+}
+
+// patternIndex maps (x,y) to a palette index in ~16px horizontal runs,
+// so RLE benchmarks compress realistically instead of degenerating to all-same data.
+func patternIndex(x, y int) int { return (x/16 + y/16) % len(benchPalette) }
+
+// buildNRGBA creates an NRGBA benchmark image using the shared palette pattern.
+func buildNRGBA(w, h int) image.Image {
+	img := image.NewNRGBA(image.Rect(0, 0, w, h))
+	for y := range h {
+		for x := range w {
+			img.SetNRGBA(x, y, benchPalette[patternIndex(x, y)].(color.NRGBA))
+		}
+	}
+
+	return img
+}
+
+// buildGeneric wraps an NRGBA image to force the generic encoder path.
+func buildGeneric(w, h int) image.Image {
+	return genericBenchImage{Image: buildNRGBA(w, h)}
+}
+
+// buildRGBA creates the concrete premultiplied-alpha benchmark input.
+func buildRGBA(w, h int) image.Image {
+	src := buildNRGBA(w, h).(*image.NRGBA)
+	dst := image.NewRGBA(image.Rect(0, 0, w, h))
+	copy(dst.Pix, src.Pix)
+
+	return dst
+}
+
+// buildRLEPattern creates a small image with a controlled compression profile.
+func buildRLEPattern(w, h int, mode string) image.Image {
+	if mode == "solid" {
+		img := image.NewNRGBA(image.Rect(0, 0, w, h))
+		for i := range img.Pix {
+			img.Pix[i] = 255
+		}
+
+		return img
+	}
+
+	if mode == "mixed" {
+		return buildNRGBA(w, h)
+	}
+
+	img := image.NewNRGBA(image.Rect(0, 0, w, h))
+	for y := range h {
+		for x := range w {
+			i := (y*w + x) * 4
+			img.Pix[i+0] = byte(x*37 + y*13)
+			img.Pix[i+1] = byte(x*17 + y*29)
+			img.Pix[i+2] = byte(x*11 + y*43)
+			img.Pix[i+3] = 255
+		}
+	}
+
+	return img
+}
+
+// buildGray16TGA creates a bounded raw or RLE Gray16 fixture for decoding.
+func buildGray16TGA(w, h int, rle bool) []byte {
+	imageType := byte(typeGrayscale)
+	if rle {
+		imageType = typeRLEGrayscale
+	}
+
+	data := []byte{
+		0, 0,
+		imageType,
+		0, 0, 0, 0, 0, 0, 0, 0, 0,
+		byte(w), byte(w >> 8), byte(h), byte(h >> 8),
+		16, 0x20,
+	}
+	pixels := make([]byte, w*h*2)
+
+	for i := 0; i < len(pixels); i += 2 {
+		pixels[i] = byte(i)
+		pixels[i+1] = byte(i >> 1)
+	}
+
+	if !rle {
+		return append(data, pixels...)
+	}
+
+	for offset := 0; offset < w*h; {
+		count := min(128, w*h-offset)
+		data = append(data, byte(count-1))
+		data = append(data, pixels[offset*2:(offset+count)*2]...)
+		offset += count
+	}
+
+	return data
+}
+
+// buildGray creates a grayscale benchmark image using the shared palette pattern.
+func buildGray(w, h int) image.Image {
+	img := image.NewGray(image.Rect(0, 0, w, h))
+	for y := range h {
+		for x := range w {
+			img.SetGray(x, y, color.Gray{Y: uint8(patternIndex(x, y) * 80)})
+		}
+	}
+
+	return img
+}
+
+// buildPaletted creates a paletted benchmark image using the shared palette pattern.
+func buildPaletted(w, h int) image.Image {
+	img := image.NewPaletted(image.Rect(0, 0, w, h), benchPalette)
+	for y := range h {
+		for x := range w {
+			img.SetColorIndex(x, y, uint8(patternIndex(x, y)))
+		}
+	}
+
+	return img
+}
+
+// rleLabel returns the benchmark label for raw or RLE encoding.
+func rleLabel(rle bool) string {
+	if rle {
+		return "RLE"
+	}
+
+	return "Raw"
 }

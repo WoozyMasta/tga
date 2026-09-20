@@ -14,6 +14,16 @@
 // from the generator in ./asmgen. Regenerate with `make generate`.
 package simd
 
+// Dispatch points. They default to the scalar implementations and are replaced
+// by SIMD wrappers in init on amd64 when the CPU advertises the needed features.
+var (
+	bgrToRGBAFn         = scalarBGRToRGBA
+	swapRB32Fn          = scalarSwapRB32
+	rgbaToBGRFn         = scalarRGBAToBGR
+	rgb555ToRGBAFn      = scalarRGB555ToRGBA
+	rgb555AlphaToRGBAFn = scalarRGB555AlphaToRGBA
+)
+
 // BGRToRGBA converts BGR pixels (3 bytes each) in src to RGBA pixels
 // (4 bytes each, alpha forced to 0xff) in dst.
 // len(src) must be a multiple of 3 and len(dst) must be at least len(src)/3*4.
@@ -40,13 +50,3 @@ func RGB555ToRGBA(dst, src []byte) { rgb555ToRGBAFn(dst, src) }
 // len(src) must be a multiple of 2 and len(dst) must be at least len(src)/2*4.
 // src and dst must not overlap.
 func RGB555AlphaToRGBA(dst, src []byte) { rgb555AlphaToRGBAFn(dst, src) }
-
-// Dispatch points. They default to the scalar implementations and are replaced
-// by SIMD wrappers in init on amd64 when the CPU advertises the needed features.
-var (
-	bgrToRGBAFn         = scalarBGRToRGBA
-	swapRB32Fn          = scalarSwapRB32
-	rgbaToBGRFn         = scalarRGBAToBGR
-	rgb555ToRGBAFn      = scalarRGB555ToRGBA
-	rgb555AlphaToRGBAFn = scalarRGB555AlphaToRGBA
-)

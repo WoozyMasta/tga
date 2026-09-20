@@ -10,47 +10,14 @@ import (
 	"testing"
 )
 
+// guard is the byte used to detect writes past the requested destination length.
+const guard = 0xAA
+
 // pixelCounts exercises every tail/edge case around the 4- and 8-pixel SIMD
 // group sizes plus a few large buffers.
 var pixelCounts = []int{
 	0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12, 15, 16, 17,
 	31, 32, 33, 63, 64, 65, 100, 255, 256, 257, 1000, 1920,
-}
-
-// guard is the byte used to detect writes past the requested destination length.
-const guard = 0xAA
-
-// makeSrc returns n deterministic pseudo-random bytes.
-func makeSrc(n int) []byte {
-	r := rand.New(rand.NewSource(int64(n)*1009 + 7))
-	b := make([]byte, n)
-	_, _ = r.Read(b)
-
-	return b
-}
-
-// dstWithGuard allocates need+32 bytes filled with the guard byte and returns the full buffer;
-// callers pass buf[:need] to the function under test.
-func dstWithGuard(need int) []byte {
-	buf := make([]byte, need+32)
-	for i := range buf {
-		buf[i] = guard
-	}
-
-	return buf
-}
-
-// checkGuard fails when a conversion writes beyond the requested destination length.
-func checkGuard(t *testing.T, buf []byte, need int) {
-	t.Helper()
-
-	for i := need; i < len(buf); i++ {
-		if buf[i] != guard {
-			t.Fatalf("out-of-bounds write at +%d (need=%d)", i-need, need)
-
-			return
-		}
-	}
 }
 
 // TestBGRToRGBA_MatchesScalar compares BGR conversion with the scalar reference.
@@ -140,5 +107,38 @@ func TestRGB555AlphaToRGBA_MatchesScalar(t *testing.T) {
 		}
 
 		checkGuard(t, buf, px*4)
+	}
+}
+
+// makeSrc returns n deterministic pseudo-random bytes.
+func makeSrc(n int) []byte {
+	r := rand.New(rand.NewSource(int64(n)*1009 + 7))
+	b := make([]byte, n)
+	_, _ = r.Read(b)
+
+	return b
+}
+
+// dstWithGuard allocates need+32 bytes filled with the guard byte and returns the full buffer;
+// callers pass buf[:need] to the function under test.
+func dstWithGuard(need int) []byte {
+	buf := make([]byte, need+32)
+	for i := range buf {
+		buf[i] = guard
+	}
+
+	return buf
+}
+
+// checkGuard fails when a conversion writes beyond the requested destination length.
+func checkGuard(t *testing.T, buf []byte, need int) {
+	t.Helper()
+
+	for i := need; i < len(buf); i++ {
+		if buf[i] != guard {
+			t.Fatalf("out-of-bounds write at +%d (need=%d)", i-need, need)
+
+			return
+		}
 	}
 }

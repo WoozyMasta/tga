@@ -14,29 +14,20 @@ import (
 	"testing"
 )
 
-// makeRawTGA24 builds a minimal valid 24-bit uncompressed TGA (type 2) with given dimensions.
-// Pixel data is BGR; fill with zeros for tests that only need valid structure.
-func makeRawTGA24(width, height int, originTop bool) []byte {
-	header := [18]byte{
-		0, 0,
-		2,
-		0, 0, 0, 0, 0,
-		0, 0, 0, 0,
-		byte(width), byte(width >> 8),
-		byte(height), byte(height >> 8),
-		24,
-		0,
-	}
-
-	if originTop {
-		header[17] = 0x20
-	}
-
-	size := len(header) + width*height*3
-	out := make([]byte, size)
-	copy(out, header[:])
-
-	return out
+// testdataTGA is the list of TGA files for round-trip tests.
+// Regenerate with: go run ./testdata/gen
+var testdataTGA = []string{
+	"testdata/bw_32x32_8.tga",
+	"testdata/color_32x32_24.tga",
+	"testdata/color_32x32_32.tga",
+	"testdata/bw_4096x16_8.tga",
+	"testdata/color_4096x16_24.tga",
+	"testdata/sample_truecolor_16.tga",
+	"testdata/sample_truecolor_24.tga",
+	"testdata/sample_truecolor_rle24.tga",
+	"testdata/sample_paletted.tga",
+	"testdata/sample_paletted_rle.tga",
+	"testdata/sample_metadata.tga",
 }
 
 // TestDecodeConfig checks the color model and dimensions returned by DecodeConfig.
@@ -340,47 +331,6 @@ func TestDecode_InterleavedImageUnsupported(t *testing.T) {
 	if !errors.Is(decodeErr, ErrUnsupported) {
 		t.Fatalf("Decode error = %v, want ErrUnsupported", decodeErr)
 	}
-}
-
-// makeOriginTGA24 builds a 2x2 24-bit fixture with the requested origin and compression.
-func makeOriginTGA24(descriptor uint8, rle bool, pixels [][2]color.NRGBA) []byte {
-	imageType := byte(typeTrueColor)
-	if rle {
-		imageType = typeRLETrueColor
-	}
-
-	header := []byte{
-		0, 0, imageType,
-		0, 0, 0, 0, 0,
-		0, 0, 0, 0,
-		2, 0, 2, 0,
-		24, descriptor,
-	}
-
-	payload := make([]byte, 0, 12)
-
-	for inputY := range 2 {
-		y := inputY
-		if descriptor&maskOriginTop == 0 {
-			y = 1 - inputY
-		}
-
-		for inputX := range 2 {
-			x := inputX
-			if descriptor&maskOriginRight != 0 {
-				x = 1 - inputX
-			}
-
-			c := pixels[y][x]
-			payload = append(payload, c.B, c.G, c.R)
-		}
-	}
-
-	if rle {
-		payload = append([]byte{0x03}, payload...)
-	}
-
-	return append(header, payload...)
 }
 
 // TestDecode_HeaderTooShort checks the error returned for a truncated image header.
@@ -803,34 +753,6 @@ func TestDecodeConfig_UnsupportedPaletteDepth(t *testing.T) {
 	}
 }
 
-// makePalettedTGA builds a color-mapped TGA fixture with the supplied palette and indices.
-func makePalettedTGA(first, length int, depth byte, palette, indices []byte, rle bool) []byte {
-	imageType := byte(typePaletted)
-	if rle {
-		imageType = typeRLEPaletted
-	}
-
-	header := []byte{
-		0, 1, imageType,
-		byte(first), byte(first >> 8),
-		byte(length), byte(length >> 8),
-		depth,
-		0, 0, 0, 0,
-		byte(len(indices)), byte(len(indices) >> 8),
-		1, 0,
-		8, maskOriginTop,
-	}
-
-	payload := append([]byte(nil), indices...)
-	if rle {
-		payload = append([]byte{byte(len(indices) - 1)}, payload...)
-	}
-
-	data := append(append([]byte(nil), header...), palette...)
-
-	return append(data, payload...)
-}
-
 // TestDecode_UnsupportedDepthForRLEType
 // checks rejection of unsupported pixel depths in RLE images.
 func TestDecode_UnsupportedDepthForRLEType(t *testing.T) {
@@ -1033,46 +955,6 @@ func TestEncodeGrayRoundTrip(t *testing.T) {
 	}
 }
 
-// testdataTGA is the list of TGA files for round-trip tests.
-// Regenerate with: go run ./testdata/gen
-var testdataTGA = []string{
-	"testdata/bw_32x32_8.tga",
-	"testdata/color_32x32_24.tga",
-	"testdata/color_32x32_32.tga",
-	"testdata/bw_4096x16_8.tga",
-	"testdata/color_4096x16_24.tga",
-	"testdata/sample_truecolor_16.tga",
-	"testdata/sample_truecolor_24.tga",
-	"testdata/sample_truecolor_rle24.tga",
-	"testdata/sample_paletted.tga",
-	"testdata/sample_paletted_rle.tga",
-	"testdata/sample_metadata.tga",
-}
-
-// imagesEqual reports whether two images have the same bounds and pixel values.
-func imagesEqual(a, b image.Image) bool {
-	ba := a.Bounds()
-	bb := b.Bounds()
-
-	if !ba.Eq(bb) {
-		return false
-	}
-
-	for y := ba.Min.Y; y < ba.Max.Y; y++ {
-		for x := ba.Min.X; x < ba.Max.X; x++ {
-			ca, cb := a.At(x, y), b.At(x, y)
-			ra, ga, ba, aa := ca.RGBA()
-			rb, gb, bb, ab := cb.RGBA()
-
-			if ra != rb || ga != gb || ba != bb || aa != ab {
-				return false
-			}
-		}
-	}
-
-	return true
-}
-
 // TestRoundTrip_Testdata decodes each testdata TGA, re-encodes it, decodes again, and compares.
 // Direction: file -> decode -> encode -> decode -> compare to first decode.
 // Run after generating testdata: go run ./testdata/gen
@@ -1197,4 +1079,122 @@ func TestWriteRLEPaletteRawAcrossRows(t *testing.T) {
 			t.Fatalf("top row pixel %d: got %d, want %d", i, got, want)
 		}
 	}
+}
+
+// makeRawTGA24 builds a minimal valid 24-bit uncompressed TGA (type 2) with given dimensions.
+// Pixel data is BGR; fill with zeros for tests that only need valid structure.
+func makeRawTGA24(width, height int, originTop bool) []byte {
+	header := [18]byte{
+		0, 0,
+		2,
+		0, 0, 0, 0, 0,
+		0, 0, 0, 0,
+		byte(width), byte(width >> 8),
+		byte(height), byte(height >> 8),
+		24,
+		0,
+	}
+
+	if originTop {
+		header[17] = 0x20
+	}
+
+	size := len(header) + width*height*3
+	out := make([]byte, size)
+	copy(out, header[:])
+
+	return out
+}
+
+// makeOriginTGA24 builds a 2x2 24-bit fixture with the requested origin and compression.
+func makeOriginTGA24(descriptor uint8, rle bool, pixels [][2]color.NRGBA) []byte {
+	imageType := byte(typeTrueColor)
+	if rle {
+		imageType = typeRLETrueColor
+	}
+
+	header := []byte{
+		0, 0, imageType,
+		0, 0, 0, 0, 0,
+		0, 0, 0, 0,
+		2, 0, 2, 0,
+		24, descriptor,
+	}
+
+	payload := make([]byte, 0, 12)
+
+	for inputY := range 2 {
+		y := inputY
+		if descriptor&maskOriginTop == 0 {
+			y = 1 - inputY
+		}
+
+		for inputX := range 2 {
+			x := inputX
+			if descriptor&maskOriginRight != 0 {
+				x = 1 - inputX
+			}
+
+			c := pixels[y][x]
+			payload = append(payload, c.B, c.G, c.R)
+		}
+	}
+
+	if rle {
+		payload = append([]byte{0x03}, payload...)
+	}
+
+	return append(header, payload...)
+}
+
+// makePalettedTGA builds a color-mapped TGA fixture with the supplied palette and indices.
+func makePalettedTGA(first, length int, depth byte, palette, indices []byte, rle bool) []byte {
+	imageType := byte(typePaletted)
+	if rle {
+		imageType = typeRLEPaletted
+	}
+
+	header := []byte{
+		0, 1, imageType,
+		byte(first), byte(first >> 8),
+		byte(length), byte(length >> 8),
+		depth,
+		0, 0, 0, 0,
+		byte(len(indices)), byte(len(indices) >> 8),
+		1, 0,
+		8, maskOriginTop,
+	}
+
+	payload := append([]byte(nil), indices...)
+	if rle {
+		payload = append([]byte{byte(len(indices) - 1)}, payload...)
+	}
+
+	data := append(append([]byte(nil), header...), palette...)
+
+	return append(data, payload...)
+}
+
+// imagesEqual reports whether two images have the same bounds and pixel values.
+func imagesEqual(a, b image.Image) bool {
+	ba := a.Bounds()
+	bb := b.Bounds()
+
+	if !ba.Eq(bb) {
+		return false
+	}
+
+	for y := ba.Min.Y; y < ba.Max.Y; y++ {
+		for x := ba.Min.X; x < ba.Max.X; x++ {
+			ca, cb := a.At(x, y), b.At(x, y)
+			ra, ga, ba, aa := ca.RGBA()
+			rb, gb, bb, ab := cb.RGBA()
+
+			if ra != rb || ga != gb || ba != bb || aa != ab {
+				return false
+			}
+		}
+	}
+
+	return true
 }

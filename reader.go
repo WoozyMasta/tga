@@ -111,6 +111,17 @@ func DecodeConfig(r io.Reader) (image.Config, error) {
 	}, nil
 }
 
+// Decode reads a TGA image from r.
+func Decode(r io.Reader) (image.Image, error) {
+	return decode(r, DecodeOptions{})
+}
+
+// DecodeWithOptions reads a TGA image from r subject to opts resource limits.
+// A zero-value DecodeOptions leaves both limits disabled. Decode does not close r.
+func DecodeWithOptions(r io.Reader, opts DecodeOptions) (image.Image, error) {
+	return decode(r, opts)
+}
+
 // readColorMap reads and converts the declared color map.
 func readColorMap(r io.Reader, header parsedHeader) (color.Palette, error) {
 	if !header.hasColorMap {
@@ -157,17 +168,6 @@ func readColorMap(r io.Reader, header parsedHeader) (color.Palette, error) {
 	}
 
 	return palette, nil
-}
-
-// Decode reads a TGA image from r.
-func Decode(r io.Reader) (image.Image, error) {
-	return decode(r, DecodeOptions{})
-}
-
-// DecodeWithOptions reads a TGA image from r subject to opts resource limits.
-// A zero-value DecodeOptions leaves both limits disabled. Decode does not close r.
-func DecodeWithOptions(r io.Reader, opts DecodeOptions) (image.Image, error) {
-	return decode(r, opts)
 }
 
 // decode parses and decodes a TGA image while applying the supplied resource limits.

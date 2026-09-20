@@ -154,6 +154,12 @@ type metadataBudget struct {
 	used  uint64
 }
 
+// countingWriter wraps io.Writer and tracks written bytes.
+type countingWriter struct {
+	w io.Writer
+	n int64
+}
+
 // DecodeWithMetadata decodes a seekable TGA stream and reads its TGA 2.0 metadata.
 // AttributesType values 0 and 1 produce opaque pixels, 2 and 3 preserve straight
 // alpha as *image.NRGBA, and 4 returns premultiplied pixels as *image.RGBA.
@@ -773,12 +779,6 @@ func readJobDuration(src []byte) (time.Duration, error) {
 	}
 
 	return time.Duration((hours*3600 + minutes*60 + seconds) * int64(time.Second)), nil
-}
-
-// countingWriter wraps io.Writer and tracks written bytes.
-type countingWriter struct {
-	w io.Writer
-	n int64
 }
 
 // Write writes bytes and increments written counter.

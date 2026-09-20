@@ -23,6 +23,107 @@ type goldenImageSpec struct {
 	expectedImg image.Image
 }
 
+// TestGolden_TestdataSamples checks encoded samples against their golden TGA fixtures.
+func TestGolden_TestdataSamples(t *testing.T) {
+	basePattern := makeGoldenPatternNRGBA(16, 16)
+	cases := []goldenImageSpec{
+		{
+			path:        "testdata/sample_truecolor_16.tga",
+			wantType:    typeTrueColor,
+			wantDepth:   16,
+			wantCMap:    0,
+			expectTGA2:  false,
+			expectedImg: quantizeTo16Bit(basePattern),
+		},
+		{
+			path:        "testdata/sample_truecolor_24.tga",
+			wantType:    typeTrueColor,
+			wantDepth:   24,
+			wantCMap:    0,
+			expectTGA2:  false,
+			expectedImg: forceOpaque(basePattern),
+		},
+		{
+			path:        "testdata/sample_truecolor_rle24.tga",
+			wantType:    typeRLETrueColor,
+			wantDepth:   24,
+			wantCMap:    0,
+			expectTGA2:  false,
+			expectedImg: makeGoldenRLEFriendlyNRGBA(16, 16),
+		},
+		{
+			path:        "testdata/sample_paletted.tga",
+			wantType:    typePaletted,
+			wantDepth:   8,
+			wantCMap:    24,
+			expectTGA2:  false,
+			expectedImg: makeGoldenPaletted(16, 16),
+		},
+		{
+			path:        "testdata/sample_paletted_rle.tga",
+			wantType:    typeRLEPaletted,
+			wantDepth:   8,
+			wantCMap:    24,
+			expectTGA2:  false,
+			expectedImg: makeGoldenPaletted(16, 16),
+		},
+		{
+			path:        "testdata/sample_metadata.tga",
+			wantType:    typeRLETrueColor,
+			wantDepth:   32,
+			wantCMap:    0,
+			expectTGA2:  true,
+			expectedImg: makeGoldenRLEFriendlyNRGBA(16, 16),
+		},
+	}
+
+	for _, tt := range cases {
+		header, raw, err := loadHeader(tt.path)
+		if err != nil {
+			t.Fatalf("%s: load header: %v", tt.path, err)
+		}
+
+		if header[2] != tt.wantType {
+			t.Fatalf("%s: type=%d, want=%d", tt.path, header[2], tt.wantType)
+		}
+
+		if header[16] != tt.wantDepth {
+			t.Fatalf("%s: depth=%d, want=%d", tt.path, header[16], tt.wantDepth)
+		}
+
+		if header[7] != tt.wantCMap {
+			t.Fatalf("%s: color-map-depth=%d, want=%d", tt.path, header[7], tt.wantCMap)
+		}
+
+		decoded, err := Decode(bytes.NewReader(raw))
+		if err != nil {
+			t.Fatalf("%s: decode: %v", tt.path, err)
+		}
+
+		if !imagesEqual(tt.expectedImg, decoded) {
+			t.Fatalf("%s: decoded pixels do not match golden expectation", tt.path)
+		}
+
+		hasFooter := false
+
+		if len(raw) >= tga2FooterSize {
+			footer := raw[len(raw)-tga2FooterSize:]
+			if string(footer[8:26]) == tga2FooterSignature {
+				hasFooter = true
+				extOff := binary.LittleEndian.Uint32(footer[0:4])
+
+				if tt.expectTGA2 && extOff == 0 {
+					t.Fatalf("%s: extension offset is zero in TGA2 footer", tt.path)
+				}
+			}
+		}
+
+		if hasFooter != tt.expectTGA2 {
+			t.Fatalf("%s: hasTGA2Footer=%v, want=%v", tt.path, hasFooter, tt.expectTGA2)
+		}
+	}
+}
+
 // makeGoldenPatternNRGBA creates deterministic pattern used by golden files.
 func makeGoldenPatternNRGBA(w, h int) *image.NRGBA {
 	img := image.NewNRGBA(image.Rect(0, 0, w, h))
@@ -129,105 +230,4 @@ func loadHeader(path string) ([18]byte, []byte, error) {
 	copy(header[:], data[:18])
 
 	return header, data, nil
-}
-
-// TestGolden_TestdataSamples checks encoded samples against their golden TGA fixtures.
-func TestGolden_TestdataSamples(t *testing.T) {
-	basePattern := makeGoldenPatternNRGBA(16, 16)
-	cases := []goldenImageSpec{
-		{
-			path:        "testdata/sample_truecolor_16.tga",
-			wantType:    typeTrueColor,
-			wantDepth:   16,
-			wantCMap:    0,
-			expectTGA2:  false,
-			expectedImg: quantizeTo16Bit(basePattern),
-		},
-		{
-			path:        "testdata/sample_truecolor_24.tga",
-			wantType:    typeTrueColor,
-			wantDepth:   24,
-			wantCMap:    0,
-			expectTGA2:  false,
-			expectedImg: forceOpaque(basePattern),
-		},
-		{
-			path:        "testdata/sample_truecolor_rle24.tga",
-			wantType:    typeRLETrueColor,
-			wantDepth:   24,
-			wantCMap:    0,
-			expectTGA2:  false,
-			expectedImg: makeGoldenRLEFriendlyNRGBA(16, 16),
-		},
-		{
-			path:        "testdata/sample_paletted.tga",
-			wantType:    typePaletted,
-			wantDepth:   8,
-			wantCMap:    24,
-			expectTGA2:  false,
-			expectedImg: makeGoldenPaletted(16, 16),
-		},
-		{
-			path:        "testdata/sample_paletted_rle.tga",
-			wantType:    typeRLEPaletted,
-			wantDepth:   8,
-			wantCMap:    24,
-			expectTGA2:  false,
-			expectedImg: makeGoldenPaletted(16, 16),
-		},
-		{
-			path:        "testdata/sample_metadata.tga",
-			wantType:    typeRLETrueColor,
-			wantDepth:   32,
-			wantCMap:    0,
-			expectTGA2:  true,
-			expectedImg: makeGoldenRLEFriendlyNRGBA(16, 16),
-		},
-	}
-
-	for _, tt := range cases {
-		header, raw, err := loadHeader(tt.path)
-		if err != nil {
-			t.Fatalf("%s: load header: %v", tt.path, err)
-		}
-
-		if header[2] != tt.wantType {
-			t.Fatalf("%s: type=%d, want=%d", tt.path, header[2], tt.wantType)
-		}
-
-		if header[16] != tt.wantDepth {
-			t.Fatalf("%s: depth=%d, want=%d", tt.path, header[16], tt.wantDepth)
-		}
-
-		if header[7] != tt.wantCMap {
-			t.Fatalf("%s: color-map-depth=%d, want=%d", tt.path, header[7], tt.wantCMap)
-		}
-
-		decoded, err := Decode(bytes.NewReader(raw))
-		if err != nil {
-			t.Fatalf("%s: decode: %v", tt.path, err)
-		}
-
-		if !imagesEqual(tt.expectedImg, decoded) {
-			t.Fatalf("%s: decoded pixels do not match golden expectation", tt.path)
-		}
-
-		hasFooter := false
-
-		if len(raw) >= tga2FooterSize {
-			footer := raw[len(raw)-tga2FooterSize:]
-			if string(footer[8:26]) == tga2FooterSignature {
-				hasFooter = true
-				extOff := binary.LittleEndian.Uint32(footer[0:4])
-
-				if tt.expectTGA2 && extOff == 0 {
-					t.Fatalf("%s: extension offset is zero in TGA2 footer", tt.path)
-				}
-			}
-		}
-
-		if hasFooter != tt.expectTGA2 {
-			t.Fatalf("%s: hasTGA2Footer=%v, want=%v", tt.path, hasFooter, tt.expectTGA2)
-		}
-	}
 }
