@@ -173,7 +173,7 @@ func makeGoldenPaletted(w, h int) *image.Paletted {
 
 	for y := range h {
 		for x := range w {
-			idx := uint8((x/4 + y/4) % len(pal))
+			idx := uint8((x/4 + y/4) & 0x03)
 			img.SetColorIndex(x, y, idx)
 		}
 	}

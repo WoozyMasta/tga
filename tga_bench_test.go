@@ -308,9 +308,9 @@ func buildRLEPattern(w, h int, mode string) image.Image {
 	for y := range h {
 		for x := range w {
 			i := (y*w + x) * 4
-			img.Pix[i+0] = byte(x*37 + y*13)
-			img.Pix[i+1] = byte(x*17 + y*29)
-			img.Pix[i+2] = byte(x*11 + y*43)
+			img.Pix[i+0] = byte((x*37 + y*13) & 0xff)
+			img.Pix[i+1] = byte((x*17 + y*29) & 0xff)
+			img.Pix[i+2] = byte((x*11 + y*43) & 0xff)
 			img.Pix[i+3] = 255
 		}
 	}
@@ -319,7 +319,8 @@ func buildRLEPattern(w, h int, mode string) image.Image {
 }
 
 // buildGray16TGA creates a bounded raw or RLE Gray16 fixture for decoding.
-func buildGray16TGA(w, h int, rle bool) []byte {
+func buildGray16TGA(w, h uint16, rle bool) []byte {
+	pixelCount := int(w) * int(h)
 	imageType := byte(typeGrayscale)
 	if rle {
 		imageType = typeRLEGrayscale
@@ -329,10 +330,12 @@ func buildGray16TGA(w, h int, rle bool) []byte {
 		0, 0,
 		imageType,
 		0, 0, 0, 0, 0, 0, 0, 0, 0,
-		byte(w), byte(w >> 8), byte(h), byte(h >> 8),
+		0, 0, 0, 0,
 		16, 0x20,
 	}
-	pixels := make([]byte, w*h*2)
+	binary.LittleEndian.PutUint16(data[12:14], w)
+	binary.LittleEndian.PutUint16(data[14:16], h)
+	pixels := make([]byte, pixelCount*2)
 
 	for i := 0; i < len(pixels); i += 2 {
 		pixels[i] = byte(i)
@@ -343,9 +346,9 @@ func buildGray16TGA(w, h int, rle bool) []byte {
 		return append(data, pixels...)
 	}
 
-	for offset := 0; offset < w*h; {
-		count := min(128, w*h-offset)
-		data = append(data, byte(count-1))
+	for offset := 0; offset < pixelCount; {
+		count := min(128, pixelCount-offset)
+		data = append(data, byte((count-1)&0x7f))
 		data = append(data, pixels[offset*2:(offset+count)*2]...)
 		offset += count
 	}
@@ -358,7 +361,7 @@ func buildGray(w, h int) image.Image {
 	img := image.NewGray(image.Rect(0, 0, w, h))
 	for y := range h {
 		for x := range w {
-			img.SetGray(x, y, color.Gray{Y: uint8(patternIndex(x, y) * 80)})
+			img.SetGray(x, y, color.Gray{Y: uint8((patternIndex(x, y) * 80) & 0xff)})
 		}
 	}
 
@@ -370,7 +373,7 @@ func buildPaletted(w, h int) image.Image {
 	img := image.NewPaletted(image.Rect(0, 0, w, h), benchPalette)
 	for y := range h {
 		for x := range w {
-			img.SetColorIndex(x, y, uint8(patternIndex(x, y)))
+			img.SetColorIndex(x, y, uint8(patternIndex(x, y)&0xff))
 		}
 	}
 

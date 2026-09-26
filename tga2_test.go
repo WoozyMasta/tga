@@ -311,7 +311,7 @@ func TestDecodeWithMetadata_RejectsInvalidDeveloperDirectory(t *testing.T) {
 	footer := len(data) - tga2FooterSize
 	devOffset := binary.LittleEndian.Uint32(data[footer+4 : footer+8])
 	entryOffset := int(devOffset) + 2
-	binary.LittleEndian.PutUint32(data[entryOffset+2:entryOffset+6], uint32(len(data)))
+	binary.LittleEndian.PutUint32(data[entryOffset+2:entryOffset+6], mustUint32(t, len(data)))
 
 	if _, _, err := DecodeWithMetadata(bytes.NewReader(data)); !errors.Is(err, ErrFormat) {
 		t.Fatalf("invalid developer field offset error=%v, want=%v", err, ErrFormat)
@@ -354,12 +354,12 @@ func TestDecodeWithMetadata_AllowsDeveloperDirectoryBeforeExtension(t *testing.T
 
 	binary.LittleEndian.PutUint32(
 		rearranged[newDevOffset+4:newDevOffset+8],
-		uint32(newFieldOffset),
+		mustUint32(t, newFieldOffset),
 	)
 
 	newFooterStart := len(rearranged) - tga2FooterSize
-	binary.LittleEndian.PutUint32(rearranged[newFooterStart:newFooterStart+4], uint32(newExtOffset))
-	binary.LittleEndian.PutUint32(rearranged[newFooterStart+4:newFooterStart+8], uint32(newDevOffset))
+	binary.LittleEndian.PutUint32(rearranged[newFooterStart:newFooterStart+4], mustUint32(t, newExtOffset))
+	binary.LittleEndian.PutUint32(rearranged[newFooterStart+4:newFooterStart+8], mustUint32(t, newDevOffset))
 
 	_, info, err := DecodeWithMetadata(bytes.NewReader(rearranged))
 	if err != nil {
@@ -501,13 +501,13 @@ func TestDecodeWithMetadata_AllowsPostageBeforeExtension(t *testing.T) {
 	extStart := newExtOffset
 	binary.LittleEndian.PutUint32(
 		rearranged[extStart+tga2OffPostageStamp:extStart+tga2OffPostageStamp+4],
-		uint32(newPostageOffset),
+		mustUint32(t, newPostageOffset),
 	)
 
 	newFooterStart := len(rearranged) - tga2FooterSize
 	binary.LittleEndian.PutUint32(
 		rearranged[newFooterStart:newFooterStart+4],
-		uint32(newExtOffset),
+		mustUint32(t, newExtOffset),
 	)
 
 	decoded, info, err := DecodeWithMetadata(bytes.NewReader(rearranged))
@@ -539,7 +539,7 @@ func TestDecodeWithMetadata_RejectsInvalidOffsets(t *testing.T) {
 
 	data := append([]byte(nil), buf.Bytes()...)
 	footer := len(data) - tga2FooterSize
-	binary.LittleEndian.PutUint32(data[footer:footer+4], uint32(len(data)))
+	binary.LittleEndian.PutUint32(data[footer:footer+4], mustUint32(t, len(data)))
 
 	if _, _, err := DecodeWithMetadata(bytes.NewReader(data)); !errors.Is(err, ErrFormat) {
 		t.Fatalf("invalid extension offset error=%v, want=%v", err, ErrFormat)
@@ -779,4 +779,16 @@ func TestEncode_DefaultKeepsNoTGA2Footer(t *testing.T) {
 			t.Fatalf("unexpected TGA 2.0 footer in default encoding")
 		}
 	}
+}
+
+// mustUint32 converts a test offset to uint32 or fails the test.
+func mustUint32(t *testing.T, value int) uint32 {
+	t.Helper()
+
+	converted, err := uint32FromInt64(int64(value))
+	if err != nil {
+		t.Fatalf("convert %d to uint32: %v", value, err)
+	}
+
+	return converted
 }

@@ -15,7 +15,7 @@ import (
 // TestConformanceMatrix
 // checks supported pixel formats, depths, origins, and compression modes.
 func TestConformanceMatrix(t *testing.T) {
-	for _, depth := range []int{15, 16, 24, 32} {
+	for _, depth := range []byte{15, 16, 24, 32} {
 		for _, rle := range []bool{false, true} {
 			for _, descriptor := range []byte{
 				0, maskOriginRight, maskOriginTop, maskOriginTop | maskOriginRight,
@@ -41,7 +41,7 @@ func TestConformanceMatrix(t *testing.T) {
 		}
 	}
 
-	for _, depth := range []int{8, 16} {
+	for _, depth := range []byte{8, 16} {
 		for _, rle := range []bool{false, true} {
 			for _, descriptor := range []byte{
 				0, maskOriginRight, maskOriginTop, maskOriginTop | maskOriginRight,
@@ -141,7 +141,7 @@ func TestConformanceMalformedMatrix(t *testing.T) {
 }
 
 // makeConformanceTrueColor builds a deterministic synthetic true-color sample.
-func makeConformanceTrueColor(depth int, rle bool, descriptor byte) []byte {
+func makeConformanceTrueColor(depth byte, rle bool, descriptor byte) []byte {
 	imageType := byte(typeTrueColor)
 	if rle {
 		imageType = typeRLETrueColor
@@ -152,9 +152,9 @@ func makeConformanceTrueColor(depth int, rle bool, descriptor byte) []byte {
 		0, 0, 0, 0, 0,
 		0, 0, 0, 0,
 		2, 0, 2, 0,
-		byte(depth), descriptor,
+		depth, descriptor,
 	}
-	bytesPerPixel := (depth + 7) / 8
+	bytesPerPixel := (int(depth) + 7) / 8
 	pixels := make([]byte, 4*bytesPerPixel)
 
 	for i := range pixels {
@@ -169,7 +169,7 @@ func makeConformanceTrueColor(depth int, rle bool, descriptor byte) []byte {
 }
 
 // makeConformanceGray builds a deterministic synthetic grayscale sample.
-func makeConformanceGray(depth int, rle bool, descriptor byte) []byte {
+func makeConformanceGray(depth byte, rle bool, descriptor byte) []byte {
 	imageType := byte(typeGrayscale)
 	if rle {
 		imageType = typeRLEGrayscale
@@ -180,9 +180,9 @@ func makeConformanceGray(depth int, rle bool, descriptor byte) []byte {
 		0, 0, 0, 0, 0,
 		0, 0, 0, 0,
 		2, 0, 2, 0,
-		byte(depth), descriptor,
+		depth, descriptor,
 	}
-	bytesPerPixel := depth / 8
+	bytesPerPixel := int(depth) / 8
 	pixels := make([]byte, 4*bytesPerPixel)
 
 	for i := range pixels {

@@ -6,6 +6,7 @@ package tga
 
 import (
 	"bytes"
+	"encoding/binary"
 	"errors"
 	"image"
 	"image/color"
@@ -1083,23 +1084,24 @@ func TestWriteRLEPaletteRawAcrossRows(t *testing.T) {
 
 // makeRawTGA24 builds a minimal valid 24-bit uncompressed TGA (type 2) with given dimensions.
 // Pixel data is BGR; fill with zeros for tests that only need valid structure.
-func makeRawTGA24(width, height int, originTop bool) []byte {
+func makeRawTGA24(width, height uint16, originTop bool) []byte {
 	header := [18]byte{
 		0, 0,
 		2,
 		0, 0, 0, 0, 0,
 		0, 0, 0, 0,
-		byte(width), byte(width >> 8),
-		byte(height), byte(height >> 8),
+		0, 0, 0, 0,
 		24,
 		0,
 	}
+	binary.LittleEndian.PutUint16(header[12:14], width)
+	binary.LittleEndian.PutUint16(header[14:16], height)
 
 	if originTop {
 		header[17] = 0x20
 	}
 
-	size := len(header) + width*height*3
+	size := len(header) + int(width)*int(height)*3
 	out := make([]byte, size)
 	copy(out, header[:])
 
@@ -1148,7 +1150,16 @@ func makeOriginTGA24(descriptor uint8, rle bool, pixels [][2]color.NRGBA) []byte
 }
 
 // makePalettedTGA builds a color-mapped TGA fixture with the supplied palette and indices.
-func makePalettedTGA(first, length int, depth byte, palette, indices []byte, rle bool) []byte {
+func makePalettedTGA(first, length uint16, depth byte, palette, indices []byte, rle bool) []byte {
+	width, err := uint16FromInt(len(indices))
+	if err != nil {
+		panic(err)
+	}
+
+	if rle && (len(indices) == 0 || len(indices) > 128) {
+		panic("makePalettedTGA RLE data must fit one raw packet")
+	}
+
 	imageType := byte(typePaletted)
 	if rle {
 		imageType = typeRLEPaletted
@@ -1156,18 +1167,26 @@ func makePalettedTGA(first, length int, depth byte, palette, indices []byte, rle
 
 	header := []byte{
 		0, 1, imageType,
-		byte(first), byte(first >> 8),
-		byte(length), byte(length >> 8),
+		0, 0,
+		0, 0,
 		depth,
 		0, 0, 0, 0,
-		byte(len(indices)), byte(len(indices) >> 8),
+		0, 0,
 		1, 0,
 		8, maskOriginTop,
 	}
+	binary.LittleEndian.PutUint16(header[3:5], first)
+	binary.LittleEndian.PutUint16(header[5:7], length)
+	binary.LittleEndian.PutUint16(header[12:14], width)
 
 	payload := append([]byte(nil), indices...)
 	if rle {
-		payload = append([]byte{byte(len(indices) - 1)}, payload...)
+		packetHeader, err := byteFromInt(len(indices) - 1)
+		if err != nil {
+			panic(err)
+		}
+
+		payload = append([]byte{packetHeader}, payload...)
 	}
 
 	data := append(append([]byte(nil), header...), palette...)

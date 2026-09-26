@@ -6,7 +6,6 @@ package simd
 
 import (
 	"bytes"
-	"math/rand"
 	"testing"
 )
 
@@ -110,11 +109,12 @@ func TestRGB555AlphaToRGBA_MatchesScalar(t *testing.T) {
 	}
 }
 
-// makeSrc returns n deterministic pseudo-random bytes.
+// makeSrc returns n deterministic varied byte values.
 func makeSrc(n int) []byte {
-	r := rand.New(rand.NewSource(int64(n)*1009 + 7))
 	b := make([]byte, n)
-	_, _ = r.Read(b)
+	for i := range b {
+		b[i] = byte((i*73 + n*19) & 0xff)
+	}
 
 	return b
 }
