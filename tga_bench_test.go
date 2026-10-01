@@ -322,6 +322,7 @@ func buildRLEPattern(w, h int, mode string) image.Image {
 func buildGray16TGA(w, h uint16, rle bool) []byte {
 	pixelCount := int(w) * int(h)
 	imageType := byte(typeGrayscale)
+
 	if rle {
 		imageType = typeRLEGrayscale
 	}
@@ -335,6 +336,7 @@ func buildGray16TGA(w, h uint16, rle bool) []byte {
 	}
 	binary.LittleEndian.PutUint16(data[12:14], w)
 	binary.LittleEndian.PutUint16(data[14:16], h)
+
 	pixels := make([]byte, pixelCount*2)
 
 	for i := 0; i < len(pixels); i += 2 {

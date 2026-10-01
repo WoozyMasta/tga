@@ -81,45 +81,49 @@ func TestConformanceMalformedMatrix(t *testing.T) {
 	valid := makeConformanceTrueColor(24, false, maskOriginTop)
 	validRLE := makeConformanceTrueColor(24, true, maskOriginTop)
 	validPalette := makeConformancePaletted(false, maskOriginTop)
-	cases := []struct {
+
+	type malformedCase struct {
 		name string
 		data []byte
 		want error
-	}{
-		{
+	}
+
+	cases := make([]malformedCase, 0, 6)
+	cases = append(cases,
+		malformedCase{
 			name: "truncated_header",
 			data: valid[:headerSize-1],
 			want: ErrHeaderTooShort,
 		},
-		{
+		malformedCase{
 			name: "truncated_raw",
 			data: valid[:len(valid)-1],
 			want: ErrTruncated,
 		},
-		{
+		malformedCase{
 			name: "truncated_rle",
 			data: validRLE[:len(validRLE)-1],
 			want: ErrTruncated,
 		},
-		{
+		malformedCase{
 			name: "truncated_palette",
 			data: validPalette[:len(validPalette)-1],
 			want: ErrTruncated,
 		},
-		{
+		malformedCase{
 			name: "invalid_palette_index",
 			data: append(append([]byte(nil), validPalette[:24]...), 9, 2, 2, 3),
 			want: ErrPaletteIndex,
 		},
-	}
+	)
 
 	interleaved := append([]byte(nil), valid...)
 	interleaved[17] |= 0x40
-	cases = append(cases, struct {
-		name string
-		data []byte
-		want error
-	}{"unsupported_interleave", interleaved, ErrUnsupported})
+	cases = append(cases, malformedCase{
+		name: "unsupported_interleave",
+		data: interleaved,
+		want: ErrUnsupported,
+	})
 
 	for _, tt := range cases {
 		t.Run(tt.name, func(t *testing.T) {
@@ -147,13 +151,6 @@ func makeConformanceTrueColor(depth byte, rle bool, descriptor byte) []byte {
 		imageType = typeRLETrueColor
 	}
 
-	header := []byte{
-		0, 0, imageType,
-		0, 0, 0, 0, 0,
-		0, 0, 0, 0,
-		2, 0, 2, 0,
-		depth, descriptor,
-	}
 	bytesPerPixel := (int(depth) + 7) / 8
 	pixels := make([]byte, 4*bytesPerPixel)
 
@@ -165,6 +162,15 @@ func makeConformanceTrueColor(depth byte, rle bool, descriptor byte) []byte {
 		pixels = append([]byte{0x03}, pixels...)
 	}
 
+	header := make([]byte, 0, 18+len(pixels))
+	header = append(header,
+		0, 0, imageType,
+		0, 0, 0, 0, 0,
+		0, 0, 0, 0,
+		2, 0, 2, 0,
+		depth, descriptor,
+	)
+
 	return append(header, pixels...)
 }
 
@@ -175,13 +181,6 @@ func makeConformanceGray(depth byte, rle bool, descriptor byte) []byte {
 		imageType = typeRLEGrayscale
 	}
 
-	header := []byte{
-		0, 0, imageType,
-		0, 0, 0, 0, 0,
-		0, 0, 0, 0,
-		2, 0, 2, 0,
-		depth, descriptor,
-	}
 	bytesPerPixel := int(depth) / 8
 	pixels := make([]byte, 4*bytesPerPixel)
 
@@ -193,6 +192,15 @@ func makeConformanceGray(depth byte, rle bool, descriptor byte) []byte {
 		pixels = append([]byte{0x03}, pixels...)
 	}
 
+	header := make([]byte, 0, 18+len(pixels))
+	header = append(header,
+		0, 0, imageType,
+		0, 0, 0, 0, 0,
+		0, 0, 0, 0,
+		2, 0, 2, 0,
+		depth, descriptor,
+	)
+
 	return append(header, pixels...)
 }
 
@@ -203,13 +211,6 @@ func makeConformancePaletted(rle bool, descriptor byte) []byte {
 		imageType = typeRLEPaletted
 	}
 
-	header := []byte{
-		0, 1, imageType,
-		2, 0, 2, 0, 24,
-		0, 0, 0, 0,
-		2, 0, 2, 0,
-		8, descriptor,
-	}
 	palette := []byte{
 		0, 0, 255,
 		0, 255, 0,
@@ -220,5 +221,15 @@ func makeConformancePaletted(rle bool, descriptor byte) []byte {
 		indices = append([]byte{0x03}, indices...)
 	}
 
-	return append(append(header, palette...), indices...)
+	header := make([]byte, 0, 18+len(palette)+len(indices))
+	header = append(header,
+		0, 1, imageType,
+		2, 0, 2, 0, 24,
+		0, 0, 0, 0,
+		2, 0, 2, 0,
+		8, descriptor,
+	)
+	header = append(header, palette...)
+
+	return append(header, indices...)
 }

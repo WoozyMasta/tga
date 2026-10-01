@@ -233,7 +233,7 @@ func DecodeWithMetadataOptions(r io.ReadSeeker, opts DecodeOptions) (img image.I
 	budget := metadataBudget{limit: opts.MaxMetadataBytes}
 
 	if extOffset != 0 {
-		if err = budget.reserve(tga2ExtensionSize); err != nil {
+		if err := budget.reserve(tga2ExtensionSize); err != nil {
 			return nil, Info{}, err
 		}
 
@@ -990,7 +990,7 @@ func writeFooter(w io.Writer, extOffset, devOffset uint32) error {
 	footer := make([]byte, tga2FooterSize)
 	binary.LittleEndian.PutUint32(footer[0:4], extOffset)
 	binary.LittleEndian.PutUint32(footer[4:8], devOffset)
-	copy(footer[8:], []byte(tga2FooterSignature))
+	copy(footer[8:], tga2FooterSignature)
 
 	_, err := w.Write(footer)
 

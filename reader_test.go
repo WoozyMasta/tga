@@ -1115,14 +1115,6 @@ func makeOriginTGA24(descriptor uint8, rle bool, pixels [][2]color.NRGBA) []byte
 		imageType = typeRLETrueColor
 	}
 
-	header := []byte{
-		0, 0, imageType,
-		0, 0, 0, 0, 0,
-		0, 0, 0, 0,
-		2, 0, 2, 0,
-		24, descriptor,
-	}
-
 	payload := make([]byte, 0, 12)
 
 	for inputY := range 2 {
@@ -1145,6 +1137,15 @@ func makeOriginTGA24(descriptor uint8, rle bool, pixels [][2]color.NRGBA) []byte
 	if rle {
 		payload = append([]byte{0x03}, payload...)
 	}
+
+	header := make([]byte, 0, 18+len(payload))
+	header = append(header,
+		0, 0, imageType,
+		0, 0, 0, 0, 0,
+		0, 0, 0, 0,
+		2, 0, 2, 0,
+		24, descriptor,
+	)
 
 	return append(header, payload...)
 }
