@@ -14,15 +14,16 @@
 package main
 
 import (
-	. "github.com/mmcloughlin/avo/build"
-	. "github.com/mmcloughlin/avo/operand"
+	"github.com/mmcloughlin/avo/build"
+	"github.com/mmcloughlin/avo/operand"
 )
 
+// main configures and runs the SIMD assembly generator.
 func main() {
 	// Keep the generated assembly out of purego builds.
 	// Combined with the _amd64 file suffix
 	// the effective constraint is "amd64 && !purego".
-	ConstraintExpr("!purego")
+	build.ConstraintExpr("!purego")
 
 	// PSHUFB control byte 0x80 selects a zero byte in the destination.
 	const z = 0x80
@@ -63,219 +64,232 @@ func main() {
 	genRGBAToBGRSSE(rgbShuf)
 	genRGB555ToRGBASSE(rgb555Mask, rgb555Alpha, bgrAlpha)
 
-	Generate()
+	build.Generate()
 }
 
 // genRGB555ToRGBASSE converts four little-endian RGB555 pixels to opaque RGBA.
-func genRGB555ToRGBASSE(mask, alpha, outputAlpha Mem) {
-	TEXT("rgb555ToRGBASSE", NOSPLIT, "func(dst, src *byte, pixels int)")
-	Pragma("noescape")
-	Doc("rgb555ToRGBASSE converts RGB555 pixels to opaque RGBA using SSE2; pixels must be a multiple of 4.")
-	dst := Load(Param("dst"), GP64())
-	src := Load(Param("src"), GP64())
-	pixels := Load(Param("pixels"), GP64())
+func genRGB555ToRGBASSE(mask, alpha, outputAlpha operand.Mem) {
+	build.TEXT("rgb555ToRGBASSE", build.NOSPLIT, "func(dst, src *byte, pixels int)")
+	build.Pragma("noescape")
+	build.Doc("rgb555ToRGBASSE converts RGB555 pixels to opaque RGBA using SSE2; pixels must be a multiple of 4.")
 
-	maskReg := XMM()
-	MOVOU(mask, maskReg)
-	alphaReg := XMM()
-	MOVOU(alpha, alphaReg)
+	dst := build.Load(build.Param("dst"), build.GP64())
+	src := build.Load(build.Param("src"), build.GP64())
+	pixels := build.Load(build.Param("pixels"), build.GP64())
 
-	Label("loop")
-	CMPQ(pixels, Imm(4))
-	JL(LabelRef("done"))
+	maskReg := build.XMM()
+	build.MOVOU(mask, maskReg)
 
-	v := XMM()
-	MOVQ(Mem{Base: src}, v)
+	alphaReg := build.XMM()
+	build.MOVOU(alpha, alphaReg)
 
-	r := XMM()
-	MOVO(v, r)
-	PSRLW(Imm(10), r)
-	PAND(maskReg, r)
-	PSLLW(Imm(3), r)
-	rShift := XMM()
-	MOVO(r, rShift)
-	PSRLW(Imm(5), rShift)
-	POR(rShift, r)
-	PACKUSWB(r, r)
+	build.Label("loop")
+	build.CMPQ(pixels, operand.Imm(4))
+	build.JL(operand.LabelRef("done"))
 
-	g := XMM()
-	MOVO(v, g)
-	PSRLW(Imm(5), g)
-	PAND(maskReg, g)
-	PSLLW(Imm(3), g)
-	gShift := XMM()
-	MOVO(g, gShift)
-	PSRLW(Imm(5), gShift)
-	POR(gShift, g)
-	PACKUSWB(g, g)
+	v := build.XMM()
+	build.MOVQ(operand.Mem{Base: src}, v)
 
-	b := XMM()
-	MOVO(v, b)
-	PAND(maskReg, b)
-	PSLLW(Imm(3), b)
-	bShift := XMM()
-	MOVO(b, bShift)
-	PSRLW(Imm(5), bShift)
-	POR(bShift, b)
-	PACKUSWB(b, b)
+	r := build.XMM()
+	build.MOVO(v, r)
+	build.PSRLW(operand.Imm(10), r)
+	build.PAND(maskReg, r)
+	build.PSLLW(operand.Imm(3), r)
 
-	a := XMM()
-	MOVO(alphaReg, a)
-	PACKUSWB(a, a)
-	rg := XMM()
-	PUNPCKLBW(g, r)
-	PUNPCKLBW(a, b)
-	MOVO(r, rg)
-	PUNPCKLWL(b, rg)
-	outAlpha := XMM()
-	MOVOU(outputAlpha, outAlpha)
-	POR(outAlpha, rg)
-	MOVOU(rg, Mem{Base: dst})
+	rShift := build.XMM()
+	build.MOVO(r, rShift)
+	build.PSRLW(operand.Imm(5), rShift)
+	build.POR(rShift, r)
+	build.PACKUSWB(r, r)
 
-	ADDQ(Imm(8), src)
-	ADDQ(Imm(16), dst)
-	SUBQ(Imm(4), pixels)
-	JMP(LabelRef("loop"))
+	g := build.XMM()
+	build.MOVO(v, g)
+	build.PSRLW(operand.Imm(5), g)
+	build.PAND(maskReg, g)
+	build.PSLLW(operand.Imm(3), g)
 
-	Label("done")
-	RET()
+	gShift := build.XMM()
+	build.MOVO(g, gShift)
+	build.PSRLW(operand.Imm(5), gShift)
+	build.POR(gShift, g)
+	build.PACKUSWB(g, g)
+
+	b := build.XMM()
+	build.MOVO(v, b)
+	build.PAND(maskReg, b)
+	build.PSLLW(operand.Imm(3), b)
+
+	bShift := build.XMM()
+	build.MOVO(b, bShift)
+	build.PSRLW(operand.Imm(5), bShift)
+	build.POR(bShift, b)
+	build.PACKUSWB(b, b)
+
+	a := build.XMM()
+	build.MOVO(alphaReg, a)
+	build.PACKUSWB(a, a)
+
+	rg := build.XMM()
+
+	build.PUNPCKLBW(g, r)
+	build.PUNPCKLBW(a, b)
+	build.MOVO(r, rg)
+	build.PUNPCKLWL(b, rg)
+
+	outAlpha := build.XMM()
+	build.MOVOU(outputAlpha, outAlpha)
+	build.POR(outAlpha, rg)
+	build.MOVOU(rg, operand.Mem{Base: dst})
+
+	build.ADDQ(operand.Imm(8), src)
+	build.ADDQ(operand.Imm(16), dst)
+	build.SUBQ(operand.Imm(4), pixels)
+	build.JMP(operand.LabelRef("loop"))
+
+	build.Label("done")
+	build.RET()
 }
 
 // constBytes defines a read-only data constant and returns its address.
-func constBytes(name string, b []byte) Mem {
-	return ConstData(name, String(string(b)))
+func constBytes(name string, b []byte) operand.Mem {
+	return build.ConstData(name, operand.String(string(b)))
 }
 
 // genSwapRB32SSE swaps R and B of every RGBA pixel, 4 pixels per iteration.
-func genSwapRB32SSE(mask Mem) {
-	TEXT("swapRB32SSE", NOSPLIT, "func(dst, src *byte, pixels int)")
-	Pragma("noescape")
-	Doc("swapRB32SSE swaps R<->B in pixels RGBA pixels (pixels must be a multiple of 4) using SSSE3.")
-	dst := Load(Param("dst"), GP64())
-	src := Load(Param("src"), GP64())
-	pixels := Load(Param("pixels"), GP64())
+func genSwapRB32SSE(mask operand.Mem) {
+	build.TEXT("swapRB32SSE", build.NOSPLIT, "func(dst, src *byte, pixels int)")
+	build.Pragma("noescape")
+	build.Doc("swapRB32SSE swaps R<->B in pixels RGBA pixels (pixels must be a multiple of 4) using SSSE3.")
 
-	m := XMM()
-	MOVOU(mask, m)
+	dst := build.Load(build.Param("dst"), build.GP64())
+	src := build.Load(build.Param("src"), build.GP64())
+	pixels := build.Load(build.Param("pixels"), build.GP64())
 
-	Label("loop")
-	CMPQ(pixels, Imm(4))
-	JL(LabelRef("done"))
+	m := build.XMM()
+	build.MOVOU(mask, m)
 
-	x := XMM()
-	MOVOU(Mem{Base: src}, x)
-	PSHUFB(m, x)
-	MOVOU(x, Mem{Base: dst})
+	build.Label("loop")
+	build.CMPQ(pixels, operand.Imm(4))
+	build.JL(operand.LabelRef("done"))
 
-	ADDQ(Imm(16), src)
-	ADDQ(Imm(16), dst)
-	SUBQ(Imm(4), pixels)
-	JMP(LabelRef("loop"))
+	x := build.XMM()
+	build.MOVOU(operand.Mem{Base: src}, x)
+	build.PSHUFB(m, x)
+	build.MOVOU(x, operand.Mem{Base: dst})
 
-	Label("done")
-	RET()
+	build.ADDQ(operand.Imm(16), src)
+	build.ADDQ(operand.Imm(16), dst)
+	build.SUBQ(operand.Imm(4), pixels)
+	build.JMP(operand.LabelRef("loop"))
+
+	build.Label("done")
+	build.RET()
 }
 
 // genSwapRB32AVX2 swaps R and B of every RGBA pixel, 8 pixels per iteration.
-func genSwapRB32AVX2(mask Mem) {
-	TEXT("swapRB32AVX2", NOSPLIT, "func(dst, src *byte, pixels int)")
-	Pragma("noescape")
-	Doc("swapRB32AVX2 swaps R<->B in pixels RGBA pixels (pixels must be a multiple of 8) using AVX2.")
-	dst := Load(Param("dst"), GP64())
-	src := Load(Param("src"), GP64())
-	pixels := Load(Param("pixels"), GP64())
+func genSwapRB32AVX2(mask operand.Mem) {
+	build.TEXT("swapRB32AVX2", build.NOSPLIT, "func(dst, src *byte, pixels int)")
+	build.Pragma("noescape")
+	build.Doc("swapRB32AVX2 swaps R<->B in pixels RGBA pixels (pixels must be a multiple of 8) using AVX2.")
 
-	m := YMM()
-	VMOVDQU(mask, m)
+	dst := build.Load(build.Param("dst"), build.GP64())
+	src := build.Load(build.Param("src"), build.GP64())
+	pixels := build.Load(build.Param("pixels"), build.GP64())
 
-	Label("loop")
-	CMPQ(pixels, Imm(8))
-	JL(LabelRef("done"))
+	m := build.YMM()
+	build.VMOVDQU(mask, m)
 
-	y := YMM()
-	VMOVDQU(Mem{Base: src}, y)
-	VPSHUFB(m, y, y)
-	VMOVDQU(y, Mem{Base: dst})
+	build.Label("loop")
+	build.CMPQ(pixels, operand.Imm(8))
+	build.JL(operand.LabelRef("done"))
 
-	ADDQ(Imm(32), src)
-	ADDQ(Imm(32), dst)
-	SUBQ(Imm(8), pixels)
-	JMP(LabelRef("loop"))
+	y := build.YMM()
+	build.VMOVDQU(operand.Mem{Base: src}, y)
+	build.VPSHUFB(m, y, y)
+	build.VMOVDQU(y, operand.Mem{Base: dst})
 
-	Label("done")
-	VZEROUPPER()
-	RET()
+	build.ADDQ(operand.Imm(32), src)
+	build.ADDQ(operand.Imm(32), dst)
+	build.SUBQ(operand.Imm(8), pixels)
+	build.JMP(operand.LabelRef("loop"))
+
+	build.Label("done")
+	build.VZEROUPPER()
+	build.RET()
 }
 
 // genBGRToRGBASSE expands BGR (3 bytes) to RGBA (4 bytes), 4 pixels per iteration.
 // It reads 16 bytes per group, so the caller must guarantee
 // at least 16 readable source bytes for every group it requests.
-func genBGRToRGBASSE(shuf, alpha Mem) {
-	TEXT("bgrToRGBASSE", NOSPLIT, "func(dst, src *byte, pixels int)")
-	Pragma("noescape")
-	Doc(
+func genBGRToRGBASSE(shuf, alpha operand.Mem) {
+	build.TEXT("bgrToRGBASSE", build.NOSPLIT, "func(dst, src *byte, pixels int)")
+	build.Pragma("noescape")
+	build.Doc(
 		"bgrToRGBASSE converts pixels BGR pixels to RGBA (alpha 0xff) using SSSE3; " +
 			"pixels must be a multiple of 4 and the source must hold 16 readable bytes per group.",
 	)
-	dst := Load(Param("dst"), GP64())
-	src := Load(Param("src"), GP64())
-	pixels := Load(Param("pixels"), GP64())
 
-	s := XMM()
-	MOVOU(shuf, s)
-	a := XMM()
-	MOVOU(alpha, a)
+	dst := build.Load(build.Param("dst"), build.GP64())
+	src := build.Load(build.Param("src"), build.GP64())
+	pixels := build.Load(build.Param("pixels"), build.GP64())
 
-	Label("loop")
-	CMPQ(pixels, Imm(4))
-	JL(LabelRef("done"))
+	s := build.XMM()
+	build.MOVOU(shuf, s)
 
-	x := XMM()
-	MOVOU(Mem{Base: src}, x)
-	PSHUFB(s, x)
-	POR(a, x)
-	MOVOU(x, Mem{Base: dst})
+	a := build.XMM()
+	build.MOVOU(alpha, a)
 
-	ADDQ(Imm(12), src)
-	ADDQ(Imm(16), dst)
-	SUBQ(Imm(4), pixels)
-	JMP(LabelRef("loop"))
+	build.Label("loop")
+	build.CMPQ(pixels, operand.Imm(4))
+	build.JL(operand.LabelRef("done"))
 
-	Label("done")
-	RET()
+	x := build.XMM()
+	build.MOVOU(operand.Mem{Base: src}, x)
+	build.PSHUFB(s, x)
+	build.POR(a, x)
+	build.MOVOU(x, operand.Mem{Base: dst})
+
+	build.ADDQ(operand.Imm(12), src)
+	build.ADDQ(operand.Imm(16), dst)
+	build.SUBQ(operand.Imm(4), pixels)
+	build.JMP(operand.LabelRef("loop"))
+
+	build.Label("done")
+	build.RET()
 }
 
 // genRGBAToBGRSSE packs RGBA (4 bytes) to BGR (3 bytes), 4 pixels per iteration.
 // It writes 16 bytes per group, so the caller must guarantee
 // at least 16 writable destination bytes for every group it requests.
-func genRGBAToBGRSSE(shuf Mem) {
-	TEXT("rgbaToBGRSSE", NOSPLIT, "func(dst, src *byte, pixels int)")
-	Pragma("noescape")
-	Doc(
+func genRGBAToBGRSSE(shuf operand.Mem) {
+	build.TEXT("rgbaToBGRSSE", build.NOSPLIT, "func(dst, src *byte, pixels int)")
+	build.Pragma("noescape")
+	build.Doc(
 		"rgbaToBGRSSE converts pixels RGBA pixels to BGR using SSSE3; " +
 			"pixels must be a multiple of 4 and the destination must hold 16 writable bytes per group.",
 	)
-	dst := Load(Param("dst"), GP64())
-	src := Load(Param("src"), GP64())
-	pixels := Load(Param("pixels"), GP64())
 
-	s := XMM()
-	MOVOU(shuf, s)
+	dst := build.Load(build.Param("dst"), build.GP64())
+	src := build.Load(build.Param("src"), build.GP64())
+	pixels := build.Load(build.Param("pixels"), build.GP64())
 
-	Label("loop")
-	CMPQ(pixels, Imm(4))
-	JL(LabelRef("done"))
+	s := build.XMM()
+	build.MOVOU(shuf, s)
 
-	x := XMM()
-	MOVOU(Mem{Base: src}, x)
-	PSHUFB(s, x)
-	MOVOU(x, Mem{Base: dst})
+	build.Label("loop")
+	build.CMPQ(pixels, operand.Imm(4))
+	build.JL(operand.LabelRef("done"))
 
-	ADDQ(Imm(16), src)
-	ADDQ(Imm(12), dst)
-	SUBQ(Imm(4), pixels)
-	JMP(LabelRef("loop"))
+	x := build.XMM()
+	build.MOVOU(operand.Mem{Base: src}, x)
+	build.PSHUFB(s, x)
+	build.MOVOU(x, operand.Mem{Base: dst})
 
-	Label("done")
-	RET()
+	build.ADDQ(operand.Imm(16), src)
+	build.ADDQ(operand.Imm(12), dst)
+	build.SUBQ(operand.Imm(4), pixels)
+	build.JMP(operand.LabelRef("loop"))
+
+	build.Label("done")
+	build.RET()
 }
