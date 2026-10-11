@@ -14,6 +14,12 @@ and this project adheres to [Semantic Versioning][].
 ### Removed
 -->
 
+## Unreleased
+
+### Changed
+
+* Support Go 1.22 and remove the `x/sys` runtime dependency.
+
 ## [1.3.2][] - 2026-08-16
 
 ### Changed

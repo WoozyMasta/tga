@@ -1,5 +1,3 @@
 module github.com/woozymasta/tga
 
-go 1.25.0
-
-require golang.org/x/sys v0.47.0
+go 1.22.0

@@ -8,8 +8,6 @@ package simd
 
 import (
 	"os"
-
-	"golang.org/x/sys/cpu"
 )
 
 // pureGo forces the scalar implementations even on a SIMD-capable CPU
@@ -27,7 +25,8 @@ func init() {
 		return
 	}
 
-	if cpu.X86.HasSSSE3 {
+	ssse3, avx2 := detectCPUFeatures(cpuid, xgetbv, os.Getenv("GODEBUG"))
+	if ssse3 {
 		bgrToRGBAFn = bgrToRGBASSEWrapper
 		rgbaToBGRFn = rgbaToBGRSSEWrapper
 		swapRB32Fn = swapRB32SSEWrapper
@@ -35,7 +34,7 @@ func init() {
 		rgb555AlphaToRGBAFn = rgb555AlphaToRGBAWrapper
 	}
 
-	if cpu.X86.HasAVX2 {
+	if avx2 {
 		swapRB32Fn = swapRB32AVX2Wrapper
 	}
 }
