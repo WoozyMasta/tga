@@ -1026,6 +1026,8 @@ func writeRLEPaletteRaw(dst []byte, w, start int, src []byte, colorMapStart, col
 // normalizePaletteIndices validates TGA color-map indices and converts them to local palette indices.
 func normalizePaletteIndices(dst, src []byte, colorMapStart, colorMapLen int) error {
 	if colorMapStart == 0 && colorMapLen == 256 {
+		copy(dst, src)
+
 		return nil
 	}
 

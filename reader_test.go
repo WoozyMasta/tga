@@ -657,6 +657,26 @@ func TestDecode_RLEPaletted8(t *testing.T) {
 			t.Fatalf("pixel index %d mismatch: %d", i, v)
 		}
 	}
+
+	t.Run("full_palette_raw_packet", func(t *testing.T) {
+		palette := make([]byte, 256*3)
+		data := makePalettedTGA(0, 256, 24, palette, []byte{7, 9}, true)
+
+		decoded, err := Decode(bytes.NewReader(data))
+		if err != nil {
+			t.Fatalf("Decode full-palette RLE: %v", err)
+		}
+
+		paletted, ok := decoded.(*image.Paletted)
+		if !ok {
+			t.Fatalf("decoded image = %T, want *image.Paletted", decoded)
+		}
+
+		got := paletted.Pix
+		if want := []byte{7, 9}; !bytes.Equal(got, want) {
+			t.Fatalf("palette indices = %v, want %v", got, want)
+		}
+	})
 }
 
 // TestDecode_PaletteIndices checks palette-origin adjustment and invalid palette-index handling.
