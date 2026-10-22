@@ -294,6 +294,45 @@ func TestEncodeWithOptions_TGA2ThumbnailUsesImageFormat(t *testing.T) {
 	}
 }
 
+// TestDecodeWithMetadata_15BitThumbnail checks two-byte thumbnail pixels at 15-bit depth.
+func TestDecodeWithMetadata_15BitThumbnail(t *testing.T) {
+	img := image.NewNRGBA(image.Rect(0, 0, 2, 2))
+	thumb := image.NewNRGBA(image.Rect(0, 0, 2, 2))
+	red := color.NRGBA{R: 255, A: 255}
+
+	for y := range 2 {
+		for x := range 2 {
+			img.SetNRGBA(x, y, red)
+			thumb.SetNRGBA(x, y, red)
+		}
+	}
+
+	var buf bytes.Buffer
+
+	if err := EncodeWithOptions(&buf, img, &EncodeOptions{
+		PixelDepth: 16,
+		Metadata:   &TGA2Metadata{Thumbnail: thumb},
+	}); err != nil {
+		t.Fatalf("EncodeWithOptions: %v", err)
+	}
+
+	data := append([]byte(nil), buf.Bytes()...)
+	data[16] = 15
+	data[17] &= 0xf0
+	footerStart := len(data) - tga2FooterSize
+	extOffset := int(binary.LittleEndian.Uint32(data[footerStart : footerStart+4]))
+	data[extOffset+tga2OffAttrType] = 0
+
+	_, info, err := DecodeWithMetadata(bytes.NewReader(data))
+	if err != nil {
+		t.Fatalf("DecodeWithMetadata: %v", err)
+	}
+
+	if info.Metadata == nil || !imagesEqual(thumb, info.Metadata.Thumbnail) {
+		t.Fatalf("thumbnail mismatch: metadata=%+v", info.Metadata)
+	}
+}
+
 // TestDecodeWithMetadata_RejectsInvalidDeveloperDirectory
 // checks rejection of out-of-range developer fields.
 func TestDecodeWithMetadata_RejectsInvalidDeveloperDirectory(t *testing.T) {

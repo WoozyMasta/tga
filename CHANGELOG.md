@@ -20,6 +20,11 @@ and this project adheres to [Semantic Versioning][].
 
 * Support Go 1.22 and remove the `x/sys` runtime dependency.
 
+### Fixed
+
+* Preserve raw RLE palette indices when the palette contains all 256 entries.
+* Decode 15-bit TGA 2.0 postage thumbnails with the correct two-byte pixel size.
+
 ## [1.3.2][] - 2026-08-16
 
 ### Changed

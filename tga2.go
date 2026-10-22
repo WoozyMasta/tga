@@ -1145,7 +1145,7 @@ func postageBytesPerPixel(format postageStampFormat) (int, error) {
 		return 0, ErrUnsupported
 	}
 
-	return format.depth / 8, nil
+	return (format.depth + 7) / 8, nil
 }
 
 // decodePostageStamp decodes uncompressed thumbnail pixels in the main format.
