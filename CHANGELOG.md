@@ -24,6 +24,7 @@ and this project adheres to [Semantic Versioning][].
 
 * Preserve raw RLE palette indices when the palette contains all 256 entries.
 * Decode 15-bit TGA 2.0 postage thumbnails with the correct two-byte pixel size.
+* Normalize TGA 2.0 postage thumbnail orientation from the image descriptor.
 
 ## [1.3.2][] - 2026-08-16
 

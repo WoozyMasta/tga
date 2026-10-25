@@ -333,6 +333,67 @@ func TestDecodeWithMetadata_15BitThumbnail(t *testing.T) {
 	}
 }
 
+// TestDecodeWithMetadata_ThumbnailOrigin checks thumbnail origin normalization.
+func TestDecodeWithMetadata_ThumbnailOrigin(t *testing.T) {
+	img := image.NewNRGBA(image.Rect(0, 0, 2, 2))
+	thumb := image.NewNRGBA(image.Rect(0, 0, 2, 2))
+	pixels := [2][2]color.NRGBA{
+		{{R: 255, A: 255}, {G: 255, A: 255}},
+		{{B: 255, A: 255}, {R: 255, G: 255, B: 255, A: 255}},
+	}
+
+	for y := range 2 {
+		for x := range 2 {
+			img.SetNRGBA(x, y, pixels[y][x])
+			thumb.SetNRGBA(x, y, pixels[y][x])
+		}
+	}
+
+	var buf bytes.Buffer
+
+	if err := EncodeWithOptions(&buf, img, &EncodeOptions{
+		OriginBottom: true,
+		Metadata:     &TGA2Metadata{Thumbnail: thumb},
+	}); err != nil {
+		t.Fatalf("EncodeWithOptions: %v", err)
+	}
+
+	data := append([]byte(nil), buf.Bytes()...)
+	// Mirror both row payloads to match the right-origin descriptor.
+	data[17] |= maskOriginRight
+	flipRows := func(encodedPixels []byte) {
+		for row := range 2 {
+			for channel := range 4 {
+				left := row*8 + channel
+				right := row*8 + 4 + channel
+				encodedPixels[left], encodedPixels[right] = encodedPixels[right], encodedPixels[left]
+			}
+		}
+	}
+	flipRows(data[headerSize : headerSize+16])
+
+	footerStart := len(data) - tga2FooterSize
+	extOffset := int(binary.LittleEndian.Uint32(data[footerStart : footerStart+4]))
+	ext := data[extOffset : extOffset+tga2ExtensionSize]
+	postageOffset := int(binary.LittleEndian.Uint32(
+		ext[tga2OffPostageStamp : tga2OffPostageStamp+4],
+	))
+	flipRows(data[postageOffset+2 : postageOffset+2+16])
+
+	decoded, info, err := DecodeWithMetadata(bytes.NewReader(data))
+	if err != nil {
+		t.Fatalf("DecodeWithMetadata: %v", err)
+	}
+
+	if !imagesEqual(img, decoded) {
+		t.Fatalf("main image origin mismatch")
+	}
+
+	if info.Metadata == nil || !imagesEqual(thumb, info.Metadata.Thumbnail) {
+		t.Fatalf("thumbnail origin mismatch: metadata=%+v", info.Metadata)
+	}
+}
+
 // TestDecodeWithMetadata_RejectsInvalidDeveloperDirectory
 // checks rejection of out-of-range developer fields.
 func TestDecodeWithMetadata_RejectsInvalidDeveloperDirectory(t *testing.T) {

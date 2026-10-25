@@ -262,7 +262,7 @@ func DecodeWithMetadataOptions(r io.ReadSeeker, opts DecodeOptions) (img image.I
 			format.colorMapStart = int(binary.LittleEndian.Uint16(h[3:5]))
 		}
 
-		info.Metadata, err = parseTGA2Metadata(r, ext, extOffset, dataEnd, format, &budget)
+		info.Metadata, err = parseTGA2Metadata(r, ext, extOffset, dataEnd, format, h[17], &budget)
 		if err != nil {
 			return nil, Info{}, err
 		}
@@ -535,6 +535,7 @@ func parseTGA2Metadata(
 	ext []byte,
 	extOffset, dataEnd int64,
 	format postageStampFormat,
+	descriptor byte,
 	budget *metadataBudget,
 ) (*TGA2Metadata, error) {
 	meta := &TGA2Metadata{
@@ -677,7 +678,7 @@ func parseTGA2Metadata(
 		width := int(dimensions[0])
 		height := int(dimensions[1])
 
-		thumb, err := decodePostageStamp(pixels, width, height, format)
+		thumb, err := decodePostageStamp(pixels, width, height, format, descriptor)
 		if err != nil {
 			return nil, err
 		}
@@ -1149,7 +1150,12 @@ func postageBytesPerPixel(format postageStampFormat) (int, error) {
 }
 
 // decodePostageStamp decodes uncompressed thumbnail pixels in the main format.
-func decodePostageStamp(pixels []byte, width, height int, format postageStampFormat) (image.Image, error) {
+func decodePostageStamp(
+	pixels []byte,
+	width, height int,
+	format postageStampFormat,
+	descriptor byte,
+) (image.Image, error) {
 	if len(format.palette) > 0 {
 		thumb := image.NewPaletted(image.Rect(0, 0, width, height), format.palette)
 		for i, value := range pixels {
@@ -1164,6 +1170,14 @@ func decodePostageStamp(pixels []byte, width, height int, format postageStampFor
 			}
 
 			thumb.Pix[i] = indexByte
+		}
+
+		if descriptor&maskOriginTop == 0 {
+			flipImageVertically(thumb, width, height)
+		}
+
+		if descriptor&maskOriginRight != 0 {
+			flipImageHorizontally(thumb, width, height)
 		}
 
 		return thumb, nil
@@ -1202,6 +1216,14 @@ func decodePostageStamp(pixels []byte, width, height int, format postageStampFor
 		thumb.SetNRGBA(i%width, i/width, pixel)
 
 		offset += bytesPerPixel
+	}
+
+	if descriptor&maskOriginTop == 0 {
+		flipImageVertically(thumb, width, height)
+	}
+
+	if descriptor&maskOriginRight != 0 {
+		flipImageHorizontally(thumb, width, height)
 	}
 
 	return thumb, nil
