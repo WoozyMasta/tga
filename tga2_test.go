@@ -735,6 +735,115 @@ func TestDecodeWithMetadata_AlphaAttributes(t *testing.T) {
 		})
 	}
 
+	paletteImage := image.NewPaletted(
+		image.Rect(0, 0, 2, 1),
+		color.Palette{color.NRGBA{R: 100, G: 50, B: 25, A: 128}},
+	)
+	paletteImage.SetColorIndex(0, 0, 0)
+	paletteImage.SetColorIndex(1, 0, 0)
+
+	var paletteBuffer bytes.Buffer
+
+	if err := EncodeWithOptions(&paletteBuffer, paletteImage, &EncodeOptions{
+		ColorMapDepth: 32,
+		Metadata:      &TGA2Metadata{AttributesType: 3},
+	}); err != nil {
+		t.Fatalf("EncodeWithOptions paletted: %v", err)
+	}
+
+	paletteData := append([]byte(nil), paletteBuffer.Bytes()...)
+	paletteFooter := len(paletteData) - tga2FooterSize
+	paletteExtensionOffset := int(binary.LittleEndian.Uint32(
+		paletteData[paletteFooter : paletteFooter+4],
+	))
+	attributesOffset := paletteExtensionOffset + tga2OffAttrType
+
+	for _, test := range []struct {
+		name       string
+		attributes byte
+		wantType   any
+		wantPixels []byte
+	}{
+		{
+			name:       "palette opaque expansion",
+			attributes: 1,
+			wantType:   &image.NRGBA{},
+			wantPixels: []byte{100, 50, 25, 255, 100, 50, 25, 255},
+		},
+		{
+			name:       "palette premultiplied expansion",
+			attributes: 4,
+			wantType:   &image.RGBA{},
+			wantPixels: []byte{100, 50, 25, 128, 100, 50, 25, 128},
+		},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			data := append([]byte(nil), paletteData...)
+			data[attributesOffset] = test.attributes
+
+			_, _, err := DecodeWithMetadataOptions(
+				bytes.NewReader(data),
+				DecodeOptions{MaxDecodedBytes: 2},
+			)
+			if !errors.Is(err, ErrResourceLimit) {
+				t.Fatalf("insufficient output limit error=%v, want=%v", err, ErrResourceLimit)
+			}
+
+			decoded, _, err := DecodeWithMetadataOptions(
+				bytes.NewReader(data),
+				DecodeOptions{MaxDecodedBytes: 8},
+			)
+			if err != nil {
+				t.Fatalf("DecodeWithMetadataOptions with sufficient limit: %v", err)
+			}
+
+			if reflect.TypeOf(decoded) != reflect.TypeOf(test.wantType) {
+				t.Fatalf("decoded type=%T, want=%T", decoded, test.wantType)
+			}
+
+			var gotPixels []byte
+
+			switch decoded := decoded.(type) {
+			case *image.NRGBA:
+				gotPixels = decoded.Pix
+
+			case *image.RGBA:
+				gotPixels = decoded.Pix
+			}
+
+			if !bytes.Equal(gotPixels, test.wantPixels) {
+				t.Fatalf("pixel bytes=%v, want=%v", gotPixels, test.wantPixels)
+			}
+		})
+	}
+
+	gray := image.NewGray(image.Rect(0, 0, 1, 1))
+	gray.SetGray(0, 0, color.Gray{Y: 64})
+
+	var grayBuffer bytes.Buffer
+
+	if err := EncodeWithOptions(&grayBuffer, gray, &EncodeOptions{
+		Metadata: &TGA2Metadata{},
+	}); err != nil {
+		t.Fatalf("EncodeWithOptions gray: %v", err)
+	}
+
+	grayData := append([]byte(nil), grayBuffer.Bytes()...)
+	grayData[17] |= 1 // Malformed Gray8 descriptor claiming an alpha bit.
+	grayFooter := len(grayData) - tga2FooterSize
+	grayExtensionOffset := int(binary.LittleEndian.Uint32(
+		grayData[grayFooter : grayFooter+4],
+	))
+	grayData[grayExtensionOffset+tga2OffAttrType] = 4
+
+	_, _, err := DecodeWithMetadataOptions(
+		bytes.NewReader(grayData),
+		DecodeOptions{MaxDecodedBytes: 1},
+	)
+	if !errors.Is(err, ErrResourceLimit) {
+		t.Fatalf("Gray8 expansion limit error=%v, want=%v", err, ErrResourceLimit)
+	}
+
 	var buf bytes.Buffer
 
 	if err := EncodeWithOptions(&buf, src, &EncodeOptions{

@@ -272,6 +272,7 @@ func DecodeWithMetadataOptions(r io.ReadSeeker, opts DecodeOptions) (img image.I
 			info.Metadata.AttributesType,
 			hasPhysicalAlpha(h),
 			h[17]&0x0f != 0,
+			opts.MaxDecodedBytes,
 		)
 		if err != nil {
 			return nil, Info{}, err
@@ -420,11 +421,18 @@ func applyTGA2AlphaSemantics(
 	img image.Image,
 	attributesType byte,
 	physicalAlpha, descriptorAlpha bool,
+	maxDecodedBytes uint64,
 ) (image.Image, error) {
 	switch attributesType {
 	case 0, 1:
 		// No alpha or ignorable alpha is represented as fully opaque pixels.
 		if physicalAlpha {
+			if _, ok := img.(*image.NRGBA); !ok {
+				if err := validateAlphaExpansionSize(img, maxDecodedBytes); err != nil {
+					return nil, err
+				}
+			}
+
 			return makeOpaqueNRGBA(img), nil
 		}
 
@@ -444,6 +452,12 @@ func applyTGA2AlphaSemantics(
 			return nil, ErrFormat
 		}
 
+		if _, ok := img.(*image.NRGBA); !ok {
+			if err := validateAlphaExpansionSize(img, maxDecodedBytes); err != nil {
+				return nil, err
+			}
+		}
+
 		return makePremultipliedRGBA(img), nil
 
 	default:
@@ -451,7 +465,26 @@ func applyTGA2AlphaSemantics(
 	}
 }
 
-// makeOpaqueNRGBA discards alpha in-place for decoder-owned NRGBA storage.
+// validateAlphaExpansionSize checks storage for a non-NRGBA alpha conversion.
+func validateAlphaExpansionSize(img image.Image, maxDecodedBytes uint64) error {
+	bounds := img.Bounds()
+
+	pixels, err := checkedMul(bounds.Dx(), bounds.Dy())
+	if err != nil {
+		return err
+	}
+
+	// #nosec G115 // checkedMul returns a non-negative pixel count.
+	if maxDecodedBytes > 0 && uint64(pixels) > maxDecodedBytes/4 {
+		return ErrResourceLimit
+	}
+
+	_, err = checkedMul(pixels, 4)
+
+	return err
+}
+
+// makeOpaqueNRGBA converts pixels to opaque NRGBA, reusing decoder-owned storage.
 func makeOpaqueNRGBA(src image.Image) *image.NRGBA {
 	if nrgba, ok := src.(*image.NRGBA); ok {
 		bounds := nrgba.Bounds()
@@ -479,7 +512,7 @@ func makeOpaqueNRGBA(src image.Image) *image.NRGBA {
 	return dst
 }
 
-// makePremultipliedRGBA reuses decoder-owned NRGBA storage as premultiplied RGBA.
+// makePremultipliedRGBA converts pixels to RGBA, reusing NRGBA storage when possible.
 func makePremultipliedRGBA(src image.Image) *image.RGBA {
 	if nrgba, ok := src.(*image.NRGBA); ok {
 		return &image.RGBA{Pix: nrgba.Pix, Stride: nrgba.Stride, Rect: nrgba.Rect}
@@ -487,6 +520,18 @@ func makePremultipliedRGBA(src image.Image) *image.RGBA {
 
 	b := src.Bounds()
 	dst := image.NewRGBA(b)
+
+	if paletted, ok := src.(*image.Paletted); ok {
+		for y := b.Min.Y; y < b.Max.Y; y++ {
+			for x := b.Min.X; x < b.Max.X; x++ {
+				// TGA attribute type 4 palette components are already associated.
+				c := paletted.Palette[paletted.ColorIndexAt(x, y)].(color.NRGBA)
+				dst.SetRGBA(x, y, color.RGBA(c))
+			}
+		}
+
+		return dst
+	}
 
 	for y := b.Min.Y; y < b.Max.Y; y++ {
 		for x := b.Min.X; x < b.Max.X; x++ {
