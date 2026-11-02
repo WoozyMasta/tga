@@ -449,7 +449,14 @@ func encodeImageRows(w io.Writer, src image.Image, b image.Rectangle, depth int,
 // without creating a temporary image or a color value for each pixel.
 func fillNRGBARow(dst []byte, src image.Image, x, y int) {
 	for i := 0; i < len(dst); i += 4 {
-		r, g, b, a := src.At(x+i/4, y).RGBA()
+		c := src.At(x+i/4, y)
+		if nrgba, ok := c.(color.NRGBA); ok {
+			dst[i+0], dst[i+1], dst[i+2], dst[i+3] = nrgba.R, nrgba.G, nrgba.B, nrgba.A
+
+			continue
+		}
+
+		r, g, b, a := c.RGBA()
 		if a == 0 {
 			dst[i+0], dst[i+1], dst[i+2], dst[i+3] = 0, 0, 0, 0
 

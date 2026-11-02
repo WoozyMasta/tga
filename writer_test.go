@@ -171,6 +171,9 @@ func TestEncode_GenericImageRows(t *testing.T) {
 		}
 	}
 
+	src.SetNRGBA(5, 7, color.NRGBA{R: 0x12, G: 0x34, B: 0x56, A: 0})
+	src.SetNRGBA(6, 7, color.NRGBA{R: 1, G: 2, B: 3, A: 2})
+
 	for _, originBottom := range []bool{false, true} {
 		var buf bytes.Buffer
 
@@ -198,6 +201,20 @@ func TestEncode_GenericImageRows(t *testing.T) {
 						x, y, originBottom, got, want,
 					)
 				}
+			}
+		}
+
+		decodedNRGBA, ok := decoded.(*image.NRGBA)
+		if !ok {
+			t.Fatalf("decoded image type: got %T, want *image.NRGBA", decoded)
+		}
+
+		for _, point := range []image.Point{{X: 0, Y: 0}, {X: 1, Y: 0}} {
+			want := src.NRGBAAt(point.X+src.Bounds().Min.X, point.Y+src.Bounds().Min.Y)
+			got := decodedNRGBA.NRGBAAt(point.X, point.Y)
+
+			if got != want {
+				t.Errorf("exact pixel %v, bottom=%t: got %v, want %v", point, originBottom, got, want)
 			}
 		}
 	}

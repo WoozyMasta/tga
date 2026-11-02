@@ -27,6 +27,8 @@ and this project adheres to [Semantic Versioning][].
 * Normalize TGA 2.0 postage thumbnail orientation from the image descriptor.
 * Enforce decoded-byte limits on TGA 2.0 alpha expansion
   and preserve associated palette values.
+* Preserve straight RGB from `color.NRGBA`
+  in generic image and postage encoding.
 
 ## [1.3.2][] - 2026-08-16
 
