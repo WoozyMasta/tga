@@ -29,6 +29,8 @@ and this project adheres to [Semantic Versioning][].
   and preserve associated palette values.
 * Preserve straight RGB from `color.NRGBA`
   in generic image and postage encoding.
+* Keep Gray8 RLE decoding valid on 32-bit systems
+  and guard packet-overrun arithmetic against integer overflow.
 
 ## [1.3.2][] - 2026-08-16
 

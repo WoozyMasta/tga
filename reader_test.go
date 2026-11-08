@@ -411,6 +411,24 @@ func TestDecode_RLEOverrun(t *testing.T) {
 	if !errors.Is(err, ErrRLEOverrun) {
 		t.Errorf("expected ErrRLEOverrun, got %v", err)
 	}
+
+	t.Run("paletted", func(t *testing.T) {
+		header := [18]byte{
+			0, 1, 9,
+			0, 0,
+			1, 0,
+			24,
+			0, 0, 0, 0,
+			1, 0, 1, 0,
+			8, 0x20,
+		}
+		data := append(header[:], 0, 0, 0, 0x01)
+
+		_, err := Decode(bytes.NewReader(data))
+		if !errors.Is(err, ErrRLEOverrun) {
+			t.Fatalf("Decode error = %v, want ErrRLEOverrun", err)
+		}
+	})
 }
 
 // TestDecode_RLETrueColor24 checks decoding of 24-bit RLE true-color pixels.

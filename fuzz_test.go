@@ -13,10 +13,14 @@ import (
 	"testing"
 )
 
-// maxFuzzPixels caps the image size the fuzzer is allowed to request
-// so a header claiming huge dimensions does not OOM the fuzzing process.
-// This is a test-only guard and does not change Decode's behavior.
-const maxFuzzPixels = 1 << 22 // ~4M px (~16 MiB as NRGBA)
+const (
+	// maxFuzzPixels caps the image size the fuzzer is allowed to request.
+	maxFuzzPixels = 1 << 22
+	// maxFuzzDecodedBytes limits expanded pixel storage in decoder fuzz targets.
+	maxFuzzDecodedBytes = 16 << 20
+	// maxFuzzMetadataBytes limits expanded TGA 2.0 data in metadata fuzzing.
+	maxFuzzMetadataBytes = 4 << 20
+)
 
 // FuzzParseHeader asserts that arbitrary fixed-size headers never panic
 // while being parsed and validated.
@@ -50,7 +54,11 @@ func FuzzDecodeWithMetadata(f *testing.F) {
 			return
 		}
 
-		_, _, _ = DecodeWithMetadata(bytes.NewReader(data))
+		_, _, _ = DecodeWithMetadataOptions(bytes.NewReader(data), DecodeOptions{
+			MaxPixels:        maxFuzzPixels,
+			MaxDecodedBytes:  maxFuzzDecodedBytes,
+			MaxMetadataBytes: maxFuzzMetadataBytes,
+		})
 	})
 }
 
@@ -98,7 +106,10 @@ func FuzzDecode(f *testing.F) {
 			return // intentional huge allocation, not a logic bug
 		}
 
-		img, err := Decode(bytes.NewReader(data))
+		img, err := DecodeWithOptions(bytes.NewReader(data), DecodeOptions{
+			MaxPixels:       maxFuzzPixels,
+			MaxDecodedBytes: maxFuzzDecodedBytes,
+		})
 		if err != nil {
 			return // malformed input is expected to error, not panic
 		}
@@ -125,14 +136,26 @@ func FuzzDecodeConfig(f *testing.F) {
 	})
 }
 
+// TestDeclaredPixelsWideArithmetic checks the full 16-bit dimension product.
+func TestDeclaredPixelsWideArithmetic(t *testing.T) {
+	data := make([]byte, headerSize)
+	data[12], data[13], data[14], data[15] = 0xff, 0xff, 0xff, 0xff
+
+	const want = uint64(65535) * 65535
+
+	if got := declaredPixels(data); got != want {
+		t.Fatalf("declaredPixels() = %d, want %d", got, want)
+	}
+}
+
 // declaredPixels parses width*height from a TGA header, or 0 if too short.
-func declaredPixels(data []byte) int {
+func declaredPixels(data []byte) uint64 {
 	if len(data) < headerSize {
 		return 0
 	}
 
-	w := int(data[12]) | int(data[13])<<8
-	h := int(data[14]) | int(data[15])<<8
+	w := uint64(data[12]) | uint64(data[13])<<8
+	h := uint64(data[14]) | uint64(data[15])<<8
 
 	return w * h
 }

@@ -592,7 +592,7 @@ func decodeRLEGray16(r *bufio.Reader, w, h int, flipX, flipY bool) (image.Image,
 		}
 
 		count := int(head&0x7f) + 1
-		if out+count > total {
+		if count > total-out {
 			return nil, ErrRLEOverrun
 		}
 
@@ -680,8 +680,10 @@ func decodeRLE(r *bufio.Reader, w, h, depth int, hasAlpha, flipX, flipY bool) (i
 		return nil, err
 	}
 
-	if _, err := checkedMul(totalPixels, 4); err != nil {
-		return nil, err
+	if depth != 8 {
+		if _, err := checkedMul(totalPixels, 4); err != nil {
+			return nil, err
+		}
 	}
 
 	var (
@@ -726,7 +728,7 @@ func decodeRLE(r *bufio.Reader, w, h, depth int, hasAlpha, flipX, flipY bool) (i
 		count := int(packetHeader&0x7F) + 1
 
 		// Packets are allowed to cross rows, but never the declared image end.
-		if pixelsRead+count > totalPixels {
+		if count > totalPixels-pixelsRead {
 			return nil, ErrRLEOverrun
 		}
 
@@ -919,7 +921,7 @@ func decodeRLEPaletted(
 		count := int(packetHeader&0x7F) + 1
 
 		// Palette packets share the same linear stream semantics as true color.
-		if pixelsRead+count > totalPixels {
+		if count > totalPixels-pixelsRead {
 			return nil, ErrRLEOverrun
 		}
 

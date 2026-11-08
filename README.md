@@ -50,8 +50,12 @@ img, err := tga.DecodeWithOptions(r, tga.DecodeOptions{
   MaxDecodedBytes: 64 * 1024 * 1024,
 })
 
-// Decode TGA 2.0 metadata, including optional thumbnails, from a seekable reader.
-img, info, err := tga.DecodeWithMetadata(readSeeker)
+// Decode TGA 2.0 metadata from untrusted input with explicit resource limits.
+img, info, err := tga.DecodeWithMetadataOptions(readSeeker, tga.DecodeOptions{
+  MaxPixels:        16 * 1024 * 1024,
+  MaxDecodedBytes:  64 * 1024 * 1024,
+  MaxMetadataBytes: 4 * 1024 * 1024,
+})
 
 // Encode
 err := tga.Encode(w, img)
