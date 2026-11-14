@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning][].
 ### Changed
 
 * Support Go 1.22 and remove the `x/sys` runtime dependency.
+* Decode RLE Gray16 packets in bulk to reduce per-pixel reader calls.
 
 ### Fixed
 

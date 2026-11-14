@@ -572,9 +572,34 @@ func TestDecode_Gray16Alpha(t *testing.T) {
 		name string
 		rle  bool
 		data []byte
+		want []color.NRGBA
 	}{
-		{name: "raw", data: []byte{10, 20, 30, 40}},
-		{name: "rle", rle: true, data: []byte{0x01, 10, 20, 30, 40}},
+		{
+			name: "raw",
+			data: []byte{10, 20, 30, 40},
+			want: []color.NRGBA{
+				{R: 10, G: 10, B: 10, A: 20},
+				{R: 30, G: 30, B: 30, A: 40},
+			},
+		},
+		{
+			name: "rle-raw-packet",
+			rle:  true,
+			data: []byte{0x01, 10, 20, 30, 40},
+			want: []color.NRGBA{
+				{R: 10, G: 10, B: 10, A: 20},
+				{R: 30, G: 30, B: 30, A: 40},
+			},
+		},
+		{
+			name: "rle-run-packet",
+			rle:  true,
+			data: []byte{0x81, 10, 20},
+			want: []color.NRGBA{
+				{R: 10, G: 10, B: 10, A: 20},
+				{R: 10, G: 10, B: 10, A: 20},
+			},
+		},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			typ := byte(typeGrayscale)
@@ -590,9 +615,10 @@ func TestDecode_Gray16Alpha(t *testing.T) {
 			}
 
 			got := img.(*image.NRGBA)
-			if got.NRGBAAt(0, 0) != (color.NRGBA{R: 10, G: 10, B: 10, A: 20}) ||
-				got.NRGBAAt(1, 0) != (color.NRGBA{R: 30, G: 30, B: 30, A: 40}) {
-				t.Fatalf("pixels = %v %v", got.NRGBAAt(0, 0), got.NRGBAAt(1, 0))
+			for x, want := range tt.want {
+				if pixel := got.NRGBAAt(x, 0); pixel != want {
+					t.Fatalf("pixel %d = %v, want %v", x, pixel, want)
+				}
 			}
 		})
 	}

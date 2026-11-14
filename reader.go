@@ -582,7 +582,7 @@ func decodeRLEGray16(r *bufio.Reader, w, h int, flipX, flipY bool) (image.Image,
 	}
 
 	img := image.NewNRGBA(image.Rect(0, 0, w, h))
-	pixel := make([]byte, 2)
+	packet := make([]byte, 256)
 	out := 0
 
 	for out < total {
@@ -596,18 +596,33 @@ func decodeRLEGray16(r *bufio.Reader, w, h int, flipX, flipY bool) (image.Image,
 			return nil, ErrRLEOverrun
 		}
 
-		// Raw packets read one pair per pixel; RLE packets reuse their first pair.
-		for n := range count {
-			if head&0x80 == 0 || n == 0 {
-				if _, err := io.ReadFull(r, pixel); err != nil {
-					return nil, err
-				}
+		if head&0x80 == 0 {
+			raw := packet[:count*2]
+			if _, err := io.ReadFull(r, raw); err != nil {
+				return nil, err
 			}
 
-			i := out * 4
-			img.Pix[i], img.Pix[i+1], img.Pix[i+2], img.Pix[i+3] = pixel[0], pixel[0], pixel[0], pixel[1]
-			out++
+			dst := img.Pix[out*4 : (out+count)*4]
+			for n := range count {
+				sourceOffset := n * 2
+				destinationOffset := n * 4
+				luminance, alpha := raw[sourceOffset], raw[sourceOffset+1]
+				dst[destinationOffset], dst[destinationOffset+1] = luminance, luminance
+				dst[destinationOffset+2], dst[destinationOffset+3] = luminance, alpha
+			}
+		} else {
+			if _, err := io.ReadFull(r, packet[:2]); err != nil {
+				return nil, err
+			}
+
+			dst := img.Pix[out*4 : (out+count)*4]
+			luminance, alpha := packet[0], packet[1]
+			dst[0], dst[1] = luminance, luminance
+			dst[2], dst[3] = luminance, alpha
+			replicatePattern(dst, 4)
 		}
+
+		out += count
 	}
 
 	if flipY {
