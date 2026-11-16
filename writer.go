@@ -1169,14 +1169,7 @@ func encodeRLEPackets1WithScratch(w io.Writer, packed, packet []byte) error {
 		i++
 
 		for rawLen < 128 && i < totalPixels {
-			runLen = 1
-			pv = packed[i]
-
-			for runLen < 128 && i+runLen < totalPixels && packed[i+runLen] == pv {
-				runLen++
-			}
-
-			if runLen > 1 {
+			if i+1 < totalPixels && packed[i] == packed[i+1] {
 				break
 			}
 
