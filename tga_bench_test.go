@@ -65,6 +65,7 @@ func BenchmarkDecode(b *testing.B) {
 				}
 
 				data := buf.Bytes()
+				pixels := img.Bounds().Dx() * img.Bounds().Dy()
 
 				b.Run(sz.name+"/"+k.name+"/"+rleLabel(rle), func(b *testing.B) {
 					r := bytes.NewReader(data)
@@ -78,6 +79,8 @@ func BenchmarkDecode(b *testing.B) {
 							b.Fatal(err)
 						}
 					}
+
+					reportMPixPerSecond(b, pixels)
 				})
 			}
 		}
@@ -88,6 +91,7 @@ func BenchmarkDecode(b *testing.B) {
 // on a representative full-HD true-color image.
 func BenchmarkDecodeWithMetadataAlpha(b *testing.B) {
 	src := buildNRGBA(1920, 1080)
+	pixels := src.Bounds().Dx() * src.Bounds().Dy()
 
 	for _, attributes := range []byte{1, 4} {
 		var encoded bytes.Buffer
@@ -115,6 +119,8 @@ func BenchmarkDecodeWithMetadataAlpha(b *testing.B) {
 					b.Fatal(err)
 				}
 			}
+
+			reportMPixPerSecond(b, pixels)
 		})
 	}
 }
@@ -137,6 +143,7 @@ func BenchmarkDecodeRLEBottomOrigin(b *testing.B) {
 			}
 
 			data := buf.Bytes()
+			pixels := img.Bounds().Dx() * img.Bounds().Dy()
 
 			b.Run(sz.name+"/"+k.name, func(b *testing.B) {
 				r := bytes.NewReader(data)
@@ -150,6 +157,8 @@ func BenchmarkDecodeRLEBottomOrigin(b *testing.B) {
 						b.Fatal(err)
 					}
 				}
+
+				reportMPixPerSecond(b, pixels)
 			})
 		}
 	}
@@ -160,6 +169,8 @@ func BenchmarkEncode(b *testing.B) {
 	for _, sz := range benchSizes {
 		for _, k := range benchKinds {
 			img := k.build(sz.w, sz.h)
+			pixels := img.Bounds().Dx() * img.Bounds().Dy()
+
 			for _, rle := range []bool{false, true} {
 				opts := &EncodeOptions{PixelDepth: k.depth, RLE: rle}
 
@@ -171,6 +182,8 @@ func BenchmarkEncode(b *testing.B) {
 							b.Fatal(err)
 						}
 					}
+
+					reportMPixPerSecond(b, pixels)
 				})
 			}
 		}
@@ -181,6 +194,7 @@ func BenchmarkEncode(b *testing.B) {
 // that do not match one of the encoder's concrete fast-path types.
 func BenchmarkEncodeGeneric(b *testing.B) {
 	img := buildGeneric(1920, 1080)
+	pixels := img.Bounds().Dx() * img.Bounds().Dy()
 
 	for _, depth := range []int{24, 32} {
 		for _, rle := range []bool{false, true} {
@@ -194,6 +208,8 @@ func BenchmarkEncodeGeneric(b *testing.B) {
 						b.Fatal(err)
 					}
 				}
+
+				reportMPixPerSecond(b, pixels)
 			})
 		}
 	}
@@ -203,6 +219,7 @@ func BenchmarkEncodeGeneric(b *testing.B) {
 // without multiplying the main size/depth benchmark matrix.
 func BenchmarkEncodeRGBA(b *testing.B) {
 	img := buildRGBA(1920, 1080)
+	pixels := img.Bounds().Dx() * img.Bounds().Dy()
 
 	for _, rle := range []bool{false, true} {
 		b.Run(rleLabel(rle), func(b *testing.B) {
@@ -215,6 +232,8 @@ func BenchmarkEncodeRGBA(b *testing.B) {
 					b.Fatal(err)
 				}
 			}
+
+			reportMPixPerSecond(b, pixels)
 		})
 	}
 }
@@ -224,6 +243,8 @@ func BenchmarkEncodeRGBA(b *testing.B) {
 func BenchmarkEncodeRLEPatterns(b *testing.B) {
 	for _, mode := range []string{"solid", "mixed", "noise"} {
 		img := buildRLEPattern(64, 64, mode)
+		pixels := img.Bounds().Dx() * img.Bounds().Dy()
+
 		b.Run(mode, func(b *testing.B) {
 			b.ResetTimer()
 
@@ -234,6 +255,8 @@ func BenchmarkEncodeRLEPatterns(b *testing.B) {
 					b.Fatal(err)
 				}
 			}
+
+			reportMPixPerSecond(b, pixels)
 		})
 	}
 }
@@ -241,8 +264,12 @@ func BenchmarkEncodeRLEPatterns(b *testing.B) {
 // BenchmarkDecodeGray16 covers raw and RLE Gray16 without expanding
 // the main benchmark matrix with a format that has no encoder option.
 func BenchmarkDecodeGray16(b *testing.B) {
+	const gray16Width, gray16Height = 64, 64
+
+	pixels := gray16Width * gray16Height
+
 	for _, rle := range []bool{false, true} {
-		data := buildGray16TGA(64, 64, rle)
+		data := buildGray16TGA(gray16Width, gray16Height, rle)
 		b.Run(rleLabel(rle), func(b *testing.B) {
 			r := bytes.NewReader(data)
 
@@ -255,8 +282,18 @@ func BenchmarkDecodeGray16(b *testing.B) {
 					b.Fatal(err)
 				}
 			}
+
+			reportMPixPerSecond(b, pixels)
 		})
 	}
+}
+
+// reportMPixPerSecond reports throughput using the image's pixel count.
+func reportMPixPerSecond(b *testing.B, pixels int) {
+	b.StopTimer()
+
+	mpixPerSecond := float64(pixels) * float64(b.N) / b.Elapsed().Seconds() / 1e6
+	b.ReportMetric(mpixPerSecond, "MPix/s")
 }
 
 // patternIndex maps (x,y) to a palette index in ~16px horizontal runs,

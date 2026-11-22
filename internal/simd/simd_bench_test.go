@@ -13,45 +13,61 @@ const benchmarkPixels = 1920
 // on a representative scanline-sized buffer.
 func BenchmarkBGRToRGBA(b *testing.B) {
 	dst, src := benchmarkBuffers(3, 4)
-	b.SetBytes(int64(len(src)))
+
 	b.ResetTimer()
 
 	for i := 0; i < b.N; i++ {
 		BGRToRGBA(dst, src)
 	}
+
+	reportMPixPerSecond(b)
 }
 
 // BenchmarkSwapRB32 measures the dispatched four-byte channel swap.
 func BenchmarkSwapRB32(b *testing.B) {
 	dst, src := benchmarkBuffers(4, 4)
-	b.SetBytes(int64(len(src)))
+
 	b.ResetTimer()
 
 	for i := 0; i < b.N; i++ {
 		SwapRB32(dst, src)
 	}
+
+	reportMPixPerSecond(b)
 }
 
 // BenchmarkRGBAToBGR measures the dispatched RGBA-to-BGR conversion.
 func BenchmarkRGBAToBGR(b *testing.B) {
 	dst, src := benchmarkBuffers(4, 3)
-	b.SetBytes(int64(len(src)))
+
 	b.ResetTimer()
 
 	for i := 0; i < b.N; i++ {
 		RGBAToBGR(dst, src)
 	}
+
+	reportMPixPerSecond(b)
 }
 
 // BenchmarkRGB555ToRGBA measures RGB555 expansion on a representative scanline.
 func BenchmarkRGB555ToRGBA(b *testing.B) {
 	dst, src := benchmarkBuffers(2, 4)
-	b.SetBytes(int64(len(src)))
+
 	b.ResetTimer()
 
 	for i := 0; i < b.N; i++ {
 		RGB555ToRGBA(dst, src)
 	}
+
+	reportMPixPerSecond(b)
+}
+
+// reportMPixPerSecond reports throughput using benchmarkPixels as the image width.
+func reportMPixPerSecond(b *testing.B) {
+	b.StopTimer()
+
+	mpixPerSecond := float64(benchmarkPixels) * float64(b.N) / b.Elapsed().Seconds() / 1e6
+	b.ReportMetric(mpixPerSecond, "MPix/s")
 }
 
 // benchmarkBuffers returns reusable source and destination scanline buffers.

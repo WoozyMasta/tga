@@ -5,7 +5,7 @@ RUMDL           ?= rumdl
 VULNCHECK       ?= govulncheck
 VULNCHECK_SOFT  ?= 0
 BENCHSTAT       ?= benchstat
-BENCH_COUNT     ?= 6
+BENCH_FLAGS     ?= -run=^$$ -benchmem -benchtime=1s -count=6 -cpu=1
 BENCH_REF       ?= bench_baseline.txt
 FUZZ_TIME       ?= 20s
 ASMGEN_GO       = GOWORK=off $(GO) -C $(ASMGEN_REF)
@@ -53,7 +53,7 @@ test-race-pure:
 
 bench:
 	@tmp=$$(mktemp); \
-	$(GO) test ./... -run=^$$ -bench 'Benchmark' -benchmem -count=$(BENCH_COUNT) | tee "$$tmp"; \
+	$(GO) test ./... $(BENCH_FLAGS) -bench 'Benchmark' | tee "$$tmp"; \
 	if [ -f "$(BENCH_REF)" ]; then \
 		$(BENCHSTAT) "$(BENCH_REF)" "$$tmp"; \
 	else \
@@ -62,7 +62,10 @@ bench:
 	rm -f "$$tmp"
 
 bench-fast:
-	$(GO) test ./... -run=^$$ -bench 'Benchmark' -benchmem
+	$(GO) test . $(BENCH_FLAGS) \
+		-bench '^(BenchmarkDecode|BenchmarkEncode)$$/^1920x1080$$/^(Gray8|Paletted8|TrueColor16|TrueColor24|TrueColor32)$$/^(Raw|RLE)$$'
+	$(GO) test ./internal/simd $(BENCH_FLAGS) \
+		-bench '^(BenchmarkBGRToRGBA|BenchmarkRGBAToBGR|BenchmarkSwapRB32|BenchmarkRGB555ToRGBA)$$'
 
 bench-reset:
 	rm -f "$(BENCH_REF)"
