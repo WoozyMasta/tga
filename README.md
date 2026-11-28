@@ -94,3 +94,29 @@ err := tga.EncodeWithOptions(w, img, &tga.EncodeOptions{
   },
 })
 ```
+
+## Performance
+
+Reference throughput for 1920×1080 images.
+Values are median **MPix/s** across six samples on AMD Ryzen 9 5950X.
+
+### Decode
+
+Operation | Raw | RLE
+--- | ---: | ---:
+Gray8 | 14_992 | 697
+TrueColor16 | 608 | 524
+TrueColor24 | 2_314 | 528
+TrueColor32 | 2_471 | 531
+
+### Encode
+
+Operation | Raw | RLE
+--- | ---: | ---:
+Gray8 | 762_258 | 1_403
+TrueColor16 | 439 | 212
+TrueColor24 | 6_962 | 303
+TrueColor32 | 9_477 | 263
+
+Encode benchmarks write to `io.Discard`; these values exclude file output costs.
+Treat them as a local reference, not as a cross-machine performance target.
