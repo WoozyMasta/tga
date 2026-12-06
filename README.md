@@ -1,6 +1,6 @@
 # tga
 
-Go package for decoding and encoding TGA (Truevision TARGA) images.
+[tga] is a Go package for decoding and encoding TGA (Truevision TARGA) images.
 
 * Decode: uncompressed and RLE image types `1`, `2`, `3`, `9`, `10`, `11`;
   bit depths `8`, `15`, `16`, `24`, `32`.
@@ -120,3 +120,5 @@ TrueColor32 | 9_477 | 263
 
 Encode benchmarks write to `io.Discard`; these values exclude file output costs.
 Treat them as a local reference, not as a cross-machine performance target.
+
+[tga]: https://pkg.go.dev/github.com/woozymasta/tga
