@@ -14,7 +14,7 @@ and this project adheres to [Semantic Versioning][].
 ### Removed
 -->
 
-## Unreleased
+## [1.4.0][] - 2026-12-07
 
 ### Changed
 
@@ -33,6 +33,8 @@ and this project adheres to [Semantic Versioning][].
   in generic image and postage encoding.
 * Keep Gray8 RLE decoding valid on 32-bit systems
   and guard packet-overrun arithmetic against integer overflow.
+
+[1.4.0]: https://github.com/WoozyMasta/tga/compare/v1.3.2...v1.4.0
 
 ## [1.3.2][] - 2026-08-16
 
