@@ -17,7 +17,7 @@ ASMGEN_REF      ?= ./internal/simd/asmgen
 
 check-fast: markdown-lint generate verify tidy vet align-fix lint-fix test test-pure
 check: check-fast test-386 test-386-pure test-race test-race-pure vulncheck fuzz
-ci: download tools-ci generate-check verify tidy-check vulncheck vet align lint test test-pure test-386 test-386-pure
+ci: download tools-ci generate-check verify tidy-check vulncheck vet align lint test-all
 
 ci-debian:
 	MSYS_NO_PATHCONV=1 docker run --rm -v "$(CURDIR):/ci" -w /ci docker.io/golang:1-trixie \
@@ -33,7 +33,9 @@ generate:
 generate-check: generate
 	git diff --exit-code -- internal/simd
 
-.PHONY: test test-386 test-race test-pure test-386-pure test-race-pure
+.PHONY: test-all test test-386 test-race test-pure test-386-pure test-race-pure
+
+test-all: test test-386 test-race test-pure test-386-pure test-race-pure
 
 test:
 	$(GO) test ./...
